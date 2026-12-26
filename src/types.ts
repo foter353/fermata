@@ -1,14 +1,3 @@
-export type SourceId = 'deezer' | 'itunes' | 'audius' | 'archive' | 'jamendo' | 'local';
-export type Quality = 'low' | 'standard' | 'max';
-
-/** Доступный файл трека, если источник отдаёт несколько вариантов. */
-export interface Variant {
-  quality: Quality;
-  url: string;
-  ext: string;
-  size?: number;
-}
-
 export interface StoredFile {
   name: string;
   mime: string;
@@ -16,60 +5,35 @@ export interface StoredFile {
   savedAt: number;
 }
 
+/** Нашид. Звук лежит отдельно, в хранилище `files` под тем же id. */
 export interface Track {
-  /** `<источник>:<id в источнике>` — уникален во всём приложении. */
   id: string;
-  source: SourceId;
   title: string;
   artist: string;
-  artistId?: string;
-  album?: string;
   albumId?: string;
-  artwork?: string;
-  /** Обложка, сохранённая в IndexedDB. Важнее, чем `artwork`. */
-  coverId?: string;
-  duration: number;
-  /** full — трек целиком, preview — официальный фрагмент на 30 секунд. */
-  playback: 'full' | 'preview';
-  /** true, только если автор или лицензия прямо разрешают загрузку. */
-  downloadable: boolean;
-  license?: string;
-  licenseUrl?: string;
-  externalUrl?: string;
-  genre?: string;
-  variants?: Variant[];
-
-  // Поля медиатеки
-  inLibrary?: boolean;
-  addedAt?: number;
-  origin?: 'imported' | 'downloaded';
-  file?: StoredFile;
   trackNo?: number;
+  genre?: string;
+  /** Обложка, выбранная сейчас. Нет — берётся обложка альбома, а затем узор по названию. */
+  coverId?: string;
+  /** Обложка из тегов файла: к ней возвращает «Стандартная обложка». */
+  ownCoverId?: string;
+  duration: number;
+  addedAt: number;
+  file: StoredFile;
+  /** Имя и размер исходного файла — чтобы не добавить один и тот же дважды. */
+  print: string;
   /** Браузер не смог открыть файл при импорте. */
   unplayable?: boolean;
+  /** Скачан из интернет-каталога старой версией приложения. */
+  web?: boolean;
 }
 
 export interface Album {
   id: string;
-  source: SourceId;
   title: string;
   artist: string;
-  artistId?: string;
-  artwork?: string;
-  year?: string;
-  trackCount?: number;
-  license?: string;
-  externalUrl?: string;
-  kind?: 'playlist';
-}
-
-export interface Artist {
-  id: string;
-  source: SourceId;
-  name: string;
-  artwork?: string;
-  note?: string;
-  externalUrl?: string;
+  coverId?: string;
+  createdAt: number;
 }
 
 export interface Playlist {
@@ -86,20 +50,18 @@ export interface HistoryEntry {
   at: number;
 }
 
-export interface SearchResult {
-  tracks: Track[];
-  albums: Album[];
-  artists: Artist[];
+/** Автор и лицензия картинки, если обложка взята из интернета. */
+export interface Credit {
+  title: string;
+  author?: string;
+  license?: string;
+  licenseUrl?: string;
+  source?: string;
+  page?: string;
 }
 
-export interface AlbumPage {
-  album: Album;
-  tracks: Track[];
-}
-
-export interface ArtistPage {
-  artist: Artist;
-  tracks: Track[];
-  albums: Album[];
-  related: Artist[];
+/** Рисунок звука: громкость по длине и сила баса 30 раз в секунду, по байту на значение. */
+export interface Wave {
+  peaks: Uint8Array;
+  beat: Uint8Array;
 }

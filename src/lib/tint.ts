@@ -1,8 +1,7 @@
-/** Приглушённый оттенок обложки. null — картинку нельзя прочитать (источник не разрешает) или она чёрно-белая. */
+/** Приглушённый оттенок обложки: «тон и насыщенность» для hsl(). null — картинку не удалось прочитать. */
 export function tintOf(url: string): Promise<string | null> {
   return new Promise((resolve) => {
     const img = new Image();
-    if (!url.startsWith('blob:')) img.crossOrigin = 'anonymous';
     img.onerror = () => resolve(null);
     img.onload = () => {
       try {
@@ -37,5 +36,5 @@ function muted(r: number, g: number, b: number): string {
   const l = (max + min) / 2;
   const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
   const h = !d ? 0 : max === x ? ((y - z) / d + 6) % 6 : max === y ? (z - x) / d + 2 : (x - y) / d + 4;
-  return `hsl(${Math.round(h * 60)} ${Math.round(Math.min(s, 0.42) * 100)}% 76%)`;
+  return `${Math.round(h * 60)} ${Math.round(Math.min(s, 0.42) * 100)}%`;
 }

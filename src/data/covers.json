@@ -1,0 +1,481 @@
+[
+ {
+  "id": "mosque-emerald",
+  "cat": "mosque",
+  "title": "Изумрудная ночь"
+ },
+ {
+  "id": "mosque-dawn",
+  "cat": "mosque",
+  "title": "Мечеть на рассвете"
+ },
+ {
+  "id": "c1",
+  "cat": "mosque",
+  "title": "Мечеть на закате",
+  "author": "PotatoWitch",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Sheikh_Zayed_Mosque_Silhouette.jpg"
+ },
+ {
+  "id": "c32",
+  "cat": "mosque",
+  "title": "Альгамбра ночью",
+  "author": "Grand Parc - Bordeaux, France from France",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Nasride_Palace_-_La_Alhambra_de_Granada_Spain_Andalousia_-_Picture_Image_Photography_-_By_night_reflections_(14691494298).jpg"
+ },
+ {
+  "id": "c29",
+  "cat": "mosque",
+  "title": "Арки Альгамбры",
+  "author": "Grand Parc - Bordeaux, France from France",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Nasride_Palace_-_La_Alhambra_de_Granada_Spain_Andalousia_-_Picture_Image_Photography_(14723326260).jpg"
+ },
+ {
+  "id": "c16",
+  "cat": "mosque",
+  "title": "Резные ворота",
+  "author": "Vathlu",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Girih_tiles.jpg"
+ },
+ {
+  "id": "c70",
+  "cat": "mosque",
+  "title": "Мечеть в Йезде",
+  "author": "elishka",
+  "license": "CC BY-SA 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Jame_mosque_yazd_tilework.jpg"
+ },
+ {
+  "id": "c3",
+  "cat": "mosque",
+  "title": "Мечеть шейха Зайда",
+  "author": "Francesco Bini",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Abu_dhabi,_Moschea_dello_Sceicco_Zayed,_loggiati,_2.jpg"
+ },
+ {
+  "id": "n75",
+  "cat": "mosque",
+  "title": "Иерусалим, старое фото",
+  "author": "Francis Frith",
+  "license": "CC0",
+  "source": "Art Institute of Chicago",
+  "page": "https://www.artic.edu/artworks/157960"
+ },
+ {
+  "id": "n133",
+  "cat": "mosque",
+  "title": "Львиный дворик",
+  "license": "CC0",
+  "source": "Cleveland Museum of Art",
+  "page": "https://clevelandart.org/art/1999.113"
+ },
+ {
+  "id": "m51",
+  "cat": "mosque",
+  "title": "Михраб",
+  "license": "CC0",
+  "source": "Cleveland Museum of Art",
+  "page": "https://clevelandart.org/art/1962.23"
+ },
+ {
+  "id": "c14",
+  "cat": "geometry",
+  "title": "Изразцы Самарканда",
+  "author": "User:Patrickringgenberg",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Samarkand_Shah-i_Zinda_Tuman_Aqa_complex_cropped2.jpg"
+ },
+ {
+  "id": "c35",
+  "cat": "geometry",
+  "title": "Звёздная мозаика",
+  "author": "Sharon Mollerus",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Alhambra_Tiles,_Granada_(5987791930).jpg"
+ },
+ {
+  "id": "c28",
+  "cat": "geometry",
+  "title": "Плитка Альгамбры",
+  "author": "gruban",
+  "license": "CC BY-SA 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Tassellatura_alhambra.jpg"
+ },
+ {
+  "id": "c40",
+  "cat": "geometry",
+  "title": "Косточки Альгамбры",
+  "author": "Jl FilpoC",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Panel_de_azulejos_en_el_Sal%C3%B3n_de_Embajadores,_la_Alhambra.jpg"
+ },
+ {
+  "id": "c36",
+  "cat": "geometry",
+  "title": "Плитка «птички»",
+  "author": "Teacher Traveler",
+  "license": "CC BY-SA 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Alhambra_Tiled_Column_(3725016716).jpg"
+ },
+ {
+  "id": "c33",
+  "cat": "geometry",
+  "title": "Ромбы Альгамбры",
+  "author": "Øyvind Holmstad",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Aa_2016_tiles_in_alhambra_(2).jpg"
+ },
+ {
+  "id": "m6",
+  "cat": "geometry",
+  "title": "Двенадцатилучевая звезда",
+  "license": "CC0",
+  "source": "Art Institute of Chicago",
+  "page": "https://www.artic.edu/artworks/86467"
+ },
+ {
+  "id": "m34",
+  "cat": "geometry",
+  "title": "Оконная решётка",
+  "license": "CC0",
+  "source": "Art Institute of Chicago",
+  "page": "https://www.artic.edu/artworks/8864"
+ },
+ {
+  "id": "n134",
+  "cat": "geometry",
+  "title": "Шёлк со звёздами",
+  "license": "CC0",
+  "source": "Cleveland Museum of Art",
+  "page": "https://clevelandart.org/art/1927.378"
+ },
+ {
+  "id": "c11",
+  "cat": "arabesque",
+  "title": "Изникский сад",
+  "author": "Francesco Bini",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Abu_dhabi,_Moschea_dello_Sceicco_Zayed,_pannelli_ceramici_in_stile_tradizionale_ottomano_07.jpg"
+ },
+ {
+  "id": "c4",
+  "cat": "arabesque",
+  "title": "Цветущее дерево",
+  "author": "Francesco Bini",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Abu_dhabi,_Moschea_dello_Sceicco_Zayed,_pannelli_ceramici_in_stile_tradizionale_ottomano_01.jpg"
+ },
+ {
+  "id": "c42",
+  "cat": "arabesque",
+  "title": "Изникские тюльпаны",
+  "author": "Unknown artistUnknown artist",
+  "license": "Public domain",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Tile_panel_mandorla_Louvre_OA3919-2-247e.jpg"
+ },
+ {
+  "id": "c43",
+  "cat": "arabesque",
+  "title": "Красно-синяя плитка",
+  "author": "Marie-Lan Nguyen",
+  "license": "Public domain",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Tile_panel_flowers_Louvre_OA3919-2-297.jpg"
+ },
+ {
+  "id": "m147",
+  "cat": "arabesque",
+  "title": "Четыре розетки",
+  "license": "CC0",
+  "source": "Cleveland Museum of Art",
+  "page": "https://clevelandart.org/art/1915.651"
+ },
+ {
+  "id": "m213",
+  "cat": "arabesque",
+  "title": "Бирюзовая розетка",
+  "license": "CC0",
+  "source": "Cleveland Museum of Art",
+  "page": "https://clevelandart.org/art/1915.651.a"
+ },
+ {
+  "id": "m2",
+  "cat": "arabesque",
+  "title": "Золотой переплёт",
+  "license": "CC0",
+  "source": "Art Institute of Chicago",
+  "page": "https://www.artic.edu/artworks/13145"
+ },
+ {
+  "id": "n90",
+  "cat": "arabesque",
+  "title": "Лазурный медальон",
+  "author": "Mathevon et Bouvard",
+  "license": "CC0",
+  "source": "Art Institute of Chicago",
+  "page": "https://www.artic.edu/artworks/246920"
+ },
+ {
+  "id": "m49",
+  "cat": "arabesque",
+  "title": "Османский бархат",
+  "license": "CC0",
+  "source": "Art Institute of Chicago",
+  "page": "https://www.artic.edu/artworks/80195"
+ },
+ {
+  "id": "m37",
+  "cat": "arabesque",
+  "title": "Веера на шёлке",
+  "license": "CC0",
+  "source": "Art Institute of Chicago",
+  "page": "https://www.artic.edu/artworks/5529"
+ },
+ {
+  "id": "m36",
+  "cat": "arabesque",
+  "title": "Красная вышивка",
+  "license": "CC0",
+  "source": "Art Institute of Chicago",
+  "page": "https://www.artic.edu/artworks/5049"
+ },
+ {
+  "id": "m146",
+  "cat": "arabesque",
+  "title": "Звезда с лотосом",
+  "license": "CC0",
+  "source": "Cleveland Museum of Art",
+  "page": "https://clevelandart.org/art/1915.645"
+ },
+ {
+  "id": "m32",
+  "cat": "arabesque",
+  "title": "Изникское блюдо",
+  "license": "CC0",
+  "source": "Art Institute of Chicago",
+  "page": "https://www.artic.edu/artworks/6762"
+ },
+ {
+  "id": "m238",
+  "cat": "arabesque",
+  "title": "Чаша с листьями",
+  "license": "CC0",
+  "source": "Cleveland Museum of Art",
+  "page": "https://clevelandart.org/art/1944.483"
+ },
+ {
+  "id": "desert-night",
+  "cat": "moon",
+  "title": "Ночь в пустыне"
+ },
+ {
+  "id": "moon-sea",
+  "cat": "moon",
+  "title": "Лунная дорожка"
+ },
+ {
+  "id": "n96",
+  "cat": "moon",
+  "title": "Молодой месяц",
+  "author": "NASA",
+  "license": "Общественное достояние (NASA)",
+  "source": "NASA",
+  "page": "https://images.nasa.gov/details/art002e019570"
+ },
+ {
+  "id": "c59",
+  "cat": "moon",
+  "title": "Месяц над крышами",
+  "author": "W.carter",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Waxing_crescent_moon_setting_over_Tuntorp_2.jpg"
+ },
+ {
+  "id": "n102",
+  "cat": "moon",
+  "title": "Месяц над Землёй",
+  "author": "NASA",
+  "license": "Общественное достояние (NASA)",
+  "source": "NASA",
+  "page": "https://images.nasa.gov/details/sts061-56-027"
+ },
+ {
+  "id": "n94",
+  "cat": "moon",
+  "title": "Месяц в синеве",
+  "author": "NASA",
+  "license": "Общественное достояние (NASA)",
+  "source": "NASA",
+  "page": "https://images.nasa.gov/details/iss043e039312"
+ },
+ {
+  "id": "n99",
+  "cat": "moon",
+  "title": "Луна над горизонтом",
+  "author": "NASA",
+  "license": "Общественное достояние (NASA)",
+  "source": "NASA",
+  "page": "https://images.nasa.gov/details/iss073e0118626"
+ },
+ {
+  "id": "n100",
+  "cat": "moon",
+  "title": "Восход Земли",
+  "author": "NASA",
+  "license": "Общественное достояние (NASA)",
+  "source": "NASA",
+  "page": "https://images.nasa.gov/details/art002e009286"
+ },
+ {
+  "id": "desert-sunset",
+  "cat": "nature",
+  "title": "Закат в дюнах"
+ },
+ {
+  "id": "mountains",
+  "cat": "nature",
+  "title": "Горы в тумане"
+ },
+ {
+  "id": "n0",
+  "cat": "nature",
+  "title": "Песчаное море",
+  "author": "NASA",
+  "license": "Общественное достояние (NASA)",
+  "source": "NASA",
+  "page": "https://images.nasa.gov/details/iss015e16963"
+ },
+ {
+  "id": "n6",
+  "cat": "nature",
+  "title": "Каменные волны",
+  "author": "NASA",
+  "license": "Общественное достояние (NASA)",
+  "source": "NASA",
+  "page": "https://images.nasa.gov/details/iss013e65526"
+ },
+ {
+  "id": "n7",
+  "cat": "nature",
+  "title": "Пустыня Намиб",
+  "author": "NASA",
+  "license": "Общественное достояние (NASA)",
+  "source": "NASA",
+  "page": "https://images.nasa.gov/details/sts070-705-094"
+ },
+ {
+  "id": "n2",
+  "cat": "nature",
+  "title": "Красные дюны",
+  "author": "NASA",
+  "license": "Общественное достояние (NASA)",
+  "source": "NASA",
+  "page": "https://images.nasa.gov/details/iss066e137392"
+ },
+ {
+  "id": "n9",
+  "cat": "nature",
+  "title": "Дюны на рассвете",
+  "author": "NASA",
+  "license": "Общественное достояние (NASA)",
+  "source": "NASA",
+  "page": "https://images.nasa.gov/details/iss022e005258"
+ },
+ {
+  "id": "n22",
+  "cat": "nature",
+  "title": "Гряды песка",
+  "author": "NASA",
+  "license": "Общественное достояние (NASA)",
+  "source": "NASA",
+  "page": "https://images.nasa.gov/details/41c-31-0990"
+ },
+ {
+  "id": "c81",
+  "cat": "calligraphy",
+  "title": "Куфи, синяя глазурь",
+  "author": "Osama Shukir Muhammed Amin FRCP(Glasg)",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Fragment_of_an_inscription_frieze._From_Natanz,_Iran._Circa_1307_CE._Islamic_Art_Museum_(Museum_f%C3%BCr_Islamische_Kunst),_Berlin.jpg"
+ },
+ {
+  "id": "c73",
+  "cat": "calligraphy",
+  "title": "Квадратный куфи",
+  "author": "Faqscl",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Wikimedia Commons",
+  "page": "https://commons.wikimedia.org/wiki/File:Carreau_en_kufique_g%C3%A9om%C3%A9trique_-_Maroc_-_14_-_16e_si%C3%A8cle_-_Louvre_-_74.1971.16.1.jpg"
+ },
+ {
+  "id": "m28",
+  "cat": "calligraphy",
+  "title": "Чаша с куфической надписью",
+  "license": "CC0",
+  "source": "Art Institute of Chicago",
+  "page": "https://www.artic.edu/artworks/217770"
+ },
+ {
+  "id": "m82",
+  "cat": "calligraphy",
+  "title": "Резная стальная надпись",
+  "license": "CC0",
+  "source": "Cleveland Museum of Art",
+  "page": "https://clevelandart.org/art/1994.1"
+ },
+ {
+  "id": "m182",
+  "cat": "calligraphy",
+  "title": "Тугра султана Мехмеда",
+  "license": "CC0",
+  "source": "Cleveland Museum of Art",
+  "page": "https://clevelandart.org/art/1944.525"
+ },
+ {
+  "id": "n137",
+  "cat": "calligraphy",
+  "title": "Вытканная надпись",
+  "license": "CC0",
+  "source": "Cleveland Museum of Art",
+  "page": "https://clevelandart.org/art/1940.609"
+ }
+]

@@ -38,4 +38,5 @@ export const back = () => {
     history.back();
   } else go('home');
 };
-export const TABS = ['home', 'search', 'library', 'downloads', 'profile'] as const;
+/** Страницы верхнего уровня: на них вместо «Назад» показывается меню. */
+export const ROOTS = ['home', 'search', 'library', 'design', 'settings', 'profile'];

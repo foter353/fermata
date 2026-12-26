@@ -1,13 +1,13 @@
 import { create } from 'zustand';
 import { db, kvGet, kvSet } from '../db';
 import { coverUrl } from '../lib/covers';
-import { discover, provider } from '../providers';
+import { ornamentUrl } from '../lib/ornament';
 import type { Track } from '../types';
 import { useLibrary } from './library';
 import { useSettings } from './settings';
 import { toast } from './ui';
 
-export interface QueueItem { uid: number; track: Track }
+export interface QueueItem { uid: number; id: string }
 export type Repeat = 'off' | 'all' | 'one';
 
 interface Player {
@@ -17,33 +17,31 @@ interface Player {
   original: number[] | null;
   repeat: Repeat;
   playing: boolean;
-  loading: boolean;
-  /** Откуда запущено: «Чарт», «Плейлист …». */
+  /** Откуда запущено: «Любимое», «Плейлист …». */
   context: string;
-  /** Адрес звука текущего трека — по нему строится визуализация. */
-  src: string;
   sleepAt: number | 'track' | null;
   boot: () => Promise<void>;
-  play: (tracks: Track[], start?: number, context?: string) => void;
-  playShuffled: (tracks: Track[], context?: string) => void;
+  play: (ids: string[], start?: number, context?: string) => void;
+  playShuffled: (ids: string[], context?: string) => void;
   toggle: () => void;
   next: () => void;
   prev: () => void;
   jump: (index: number) => void;
   seek: (sec: number) => void;
-  playNext: (tracks: Track[]) => void;
-  enqueue: (tracks: Track[]) => void;
+  playNext: (ids: string[]) => void;
+  enqueue: (ids: string[]) => void;
   removeAt: (index: number) => void;
   move: (from: number, to: number) => void;
   clearUpcoming: () => void;
   toggleShuffle: () => void;
   cycleRepeat: () => void;
   setSleep: (v: number | 'track' | null) => void;
-  stop: () => void;
 }
 
 /** Время обновляется несколько раз в секунду, поэтому живёт отдельно и не перерисовывает весь интерфейс. */
 export const useProgress = create<{ position: number; duration: number }>(() => ({ position: 0, duration: 0 }));
+/** Положение пальца на полосе перемотки. null — никто не перематывает. */
+export const useScrub = create<{ at: number | null }>(() => ({ at: null }));
 
 const audio = new Audio();
 /** Точное время для плавной анимации. */
@@ -52,22 +50,42 @@ audio.preload = 'auto';
 const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
 
 /** На iPhone и iPad громкость меняется только кнопками устройства — там ползунок не показываем. */
-export const canSetVolume = (() => {
-  audio.volume = 0.5;
-  const ok = audio.volume === 0.5;
-  audio.volume = 1;
-  return ok && !/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-})();
+export const canSetVolume = !/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 let uid = Date.now();
 let token = 0;
 let loadedUid = 0;
-let objectUrl = '';
 let failures = 0;
 let unlocked = false;
 let resumeAt = 0;
 
-const items = (tracks: Track[]): QueueItem[] => tracks.map((track) => ({ uid: ++uid, track }));
+/**
+ * Адреса файлов для текущего трека и соседей по очереди. Файл остаётся на диске, браузер читает его частями;
+ * заранее готовый адрес позволяет запустить звук сразу по касанию, без обращения к базе.
+ */
+const ready = new Map<string, string>();
+const preparing = new Map<string, Promise<string>>();
+export function prepare(id: string): Promise<string> {
+  const hit = ready.get(id);
+  if (hit) return Promise.resolve(hit);
+  let job = preparing.get(id);
+  if (!job) {
+    job = db.then((d) => d.get('files', id)).then((blob) => {
+      if (!blob?.size) throw new Error('файл не найден в хранилище. Замените аудиофайл через меню');
+      const url = URL.createObjectURL(blob);
+      ready.set(id, url);
+      return url;
+    }).finally(() => preparing.delete(id));
+    job.catch(() => {});
+    preparing.set(id, job);
+  }
+  return job;
+}
+const release = (keep: Set<string>) => {
+  for (const [id, url] of ready) if (!keep.has(id)) { URL.revokeObjectURL(url); ready.delete(id); }
+};
+
+const items = (ids: string[]): QueueItem[] => ids.map((id) => ({ uid: ++uid, id }));
 const shuffled = <T,>(list: T[]) => {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
@@ -76,159 +94,140 @@ const shuffled = <T,>(list: T[]) => {
   }
   return a;
 };
-/** Самая свежая версия трека: в медиатеке у него может появиться файл или новое название. */
-export const fresh = (t: Track): Track => useLibrary.getState().tracks[t.id] ?? t;
+const trackOf = (id?: string): Track | undefined => (id ? useLibrary.getState().tracks[id] : undefined);
 
 export const usePlayer = create<Player>((set, get) => {
-  /** Мобильные браузеры разрешают звук только из обработчика касания, а ссылку на трек мы узнаём асинхронно. */
-  const unlock = () => {
-    if (unlocked) return;
-    unlocked = true;
-    audio.src = SILENCE;
-    audio.play().catch((e: Error) => { if (e.name === 'NotAllowedError') unlocked = false; });
+  const settle = (index: number) => {
+    // Соседей готовим после запуска текущего, чтобы не мешать ему.
+    const near = [index, index + 1, index - 1].map((i) => get().queue[i]?.id).filter((x): x is string => Boolean(x));
+    release(new Set(near));
+    for (const id of near) void prepare(id).catch(() => {});
   };
 
-  async function source(track: Track): Promise<string> {
-    if (track.file) {
-      const blob = await (await db).get('files', track.id);
-      if (blob?.size) return (objectUrl = URL.createObjectURL(blob));
-      if (track.source === 'local') throw new Error('Файл не найден в хранилище. Импортируйте его заново');
-    }
-    const p = provider(track.source);
-    if (!p) throw new Error('Файл не найден в хранилище. Импортируйте его заново');
-    if (!navigator.onLine) throw new Error('Нет сети. Этот трек не скачан');
-    return (await p.stream(track, useSettings.getState().quality)).url;
-  }
-
-  async function load(index: number, autoplay = true) {
+  function load(index: number, autoplay = true) {
     const item = get().queue[index];
-    if (!item) return;
+    const track = trackOf(item?.id);
+    if (!item || !track) return;
     const mine = ++token;
     const at = resumeAt;
     resumeAt = 0;
-    const track = fresh(item.track);
     audio.pause();
-    if (autoplay) unlock();
-    set({ index, loading: true, playing: autoplay, src: '' });
-    useProgress.setState({ position: at, duration: track.playback === 'preview' && !track.file ? 30 : track.duration });
+    useScrub.setState({ at: null });
+    set({ index, playing: autoplay });
+    useProgress.setState({ position: at, duration: track.duration });
     updateMediaSession(track);
-    try {
-      const old = objectUrl;
-      objectUrl = '';
-      const url = await source(track);
+    const start = (url: string) => {
       if (mine !== token) return;
       audio.src = url;
-      set({ src: url });
-      if (old) URL.revokeObjectURL(old);
       loadedUid = item.uid;
       audio.playbackRate = audio.defaultPlaybackRate = useSettings.getState().rate;
       if (at) audio.currentTime = at;
-      if (autoplay && get().playing) await audio.play();
-      else set({ loading: false });
-      if (mine !== token) return;
-      if (autoplay) {
-        failures = 0;
-        if (get().playing) void useLibrary.getState().recordPlay(track);
-      }
-    } catch (e) {
-      if (mine !== token || (e as Error).name === 'AbortError') return;
-      if ((e as Error).name === 'NotAllowedError') return set({ playing: false, loading: false });
-      fail(e as Error, mine);
+      if (!autoplay || !get().playing) return;
+      audio.play().then(
+        () => {
+          if (mine !== token) return;
+          failures = 0;
+          useLibrary.getState().recordPlay(track.id);
+        },
+        (e: Error) => {
+          if (mine !== token || e.name === 'AbortError') return;
+          if (e.name === 'NotAllowedError') return set({ playing: false });
+          fail('браузер не поддерживает этот формат', mine);
+        },
+      );
+      setTimeout(() => mine === token && settle(index), 250);
+    };
+    const url = ready.get(item.id);
+    if (url) {
+      unlocked = true;
+      return start(url);
     }
+    // Адрес ещё не готов: разрешение на звук телефон даёт только внутри касания, поэтому берём его сейчас.
+    if (autoplay && !unlocked) {
+      unlocked = true;
+      loadedUid = 0;
+      audio.src = SILENCE;
+      audio.play().catch((e: Error) => { if (e.name === 'NotAllowedError') unlocked = false; });
+    }
+    prepare(item.id).then(start, (e: Error) => fail(e.message, mine));
   }
 
-  function fail(e: Error, mine: number) {
+  function fail(reason: string, mine: number) {
     if (mine !== token) return;
-    const track = get().queue[get().index]?.track;
+    const track = trackOf(get().queue[get().index]?.id);
     loadedUid = 0;
-    set({ loading: false, playing: false });
+    set({ playing: false });
     if (!track) return;
-    const reason = e.name === 'NotSupportedError' || e.name === 'MediaError'
-      ? (track.source === 'local' ? 'браузер не поддерживает этот формат' : 'аудиофайл недоступен')
-      : e.message.charAt(0).toLowerCase() + e.message.slice(1);
     toast(`«${track.title}»: ${reason}`, { kind: 'error' });
-    if (++failures < 4 && get().index < get().queue.length - 1 && navigator.onLine) setTimeout(() => mine === token && void load(get().index + 1), 900);
+    if (++failures < 4 && get().index < get().queue.length - 1) setTimeout(() => mine === token && load(get().index + 1), 900);
   }
 
-  async function advance(auto: boolean) {
+  function advance(auto: boolean) {
     const { index, queue, repeat, sleepAt } = get();
-    if (auto && sleepAt === 'track') {
-      set({ sleepAt: null, playing: false });
-      return;
-    }
+    if (auto && sleepAt === 'track') return set({ sleepAt: null, playing: false });
     if (auto && repeat === 'one') {
       audio.currentTime = 0;
       void audio.play();
       return;
     }
-    if (index < queue.length - 1) return void load(index + 1);
-    if (repeat === 'all' && queue.length) return void load(0);
-    const last = queue[index]?.track;
-    if (useSettings.getState().autoplay && last && navigator.onLine) {
-      const mine = token;
-      set({ loading: true });
-      const known = new Set(queue.map((q) => q.track.id));
-      const more = (await discover.continuation(last).catch(() => [])).filter((t) => !known.has(t.id)).slice(0, 15);
-      if (mine !== token) return;
-      set({ loading: false });
+    if (index < queue.length - 1) return load(index + 1);
+    if (repeat === 'all' && queue.length) return load(0);
+    if (useSettings.getState().autoplay && queue.length) {
+      const known = new Set(queue.map((q) => q.id));
+      const all = Object.values(useLibrary.getState().tracks).filter((t) => !t.unplayable).map((t) => t.id);
+      const rest = all.filter((id) => !known.has(id));
+      const more = shuffled(rest.length ? rest : all.length > 1 ? all.filter((id) => id !== queue[index]?.id) : []).slice(0, 50);
       if (more.length) {
-        set({ queue: [...queue, ...items(more)], context: 'Похожая музыка' });
-        return void load(index + 1);
+        set({ queue: [...queue, ...items(more)], context: 'Продолжение из библиотеки' });
+        return load(index + 1);
       }
     }
     set({ playing: false });
     audio.pause();
     audio.currentTime = 0;
+    useProgress.setState({ position: 0 });
   }
 
-  audio.addEventListener('playing', () => loadedUid && set({ loading: false, playing: true }));
-  audio.addEventListener('waiting', () => loadedUid && set({ loading: true }));
-  audio.addEventListener('pause', () => { if (loadedUid && !audio.ended && !get().loading) set({ playing: false }); });
-  audio.addEventListener('timeupdate', () => {
-    if (!loadedUid || audio.src === SILENCE) return;
-    useProgress.setState({ position: audio.currentTime });
-  });
+  audio.addEventListener('playing', () => loadedUid && set({ playing: true }));
+  audio.addEventListener('pause', () => { if (loadedUid && !audio.ended && audio.readyState > 2 && loadedUid === get().queue[get().index]?.uid) set({ playing: false }); });
+  audio.addEventListener('timeupdate', () => loadedUid && useProgress.setState({ position: audio.currentTime }));
   audio.addEventListener('durationchange', () => {
     if (loadedUid && Number.isFinite(audio.duration)) useProgress.setState({ duration: audio.duration });
   });
-  audio.addEventListener('ended', () => loadedUid && void advance(true));
-  audio.addEventListener('error', () => {
-    if (loadedUid && audio.error) fail(Object.assign(new Error('аудиофайл недоступен'), { name: 'MediaError' }), token);
-  });
+  audio.addEventListener('ended', () => loadedUid && advance(true));
+  audio.addEventListener('error', () => { if (loadedUid && audio.error) fail('аудиофайл не читается', token); });
 
-  const start = (queue: QueueItem[], index: number, context: string, original: number[] | null) => {
+  const begin = (queue: QueueItem[], index: number, context: string, original: number[] | null) => {
     failures = 0;
     set({ queue, context, original });
-    void load(index);
+    load(index);
   };
 
   return {
-    queue: [], index: -1, original: null, repeat: 'off', playing: false, loading: false, context: '', src: '', sleepAt: null,
+    queue: [], index: -1, original: null, repeat: 'off', playing: false, context: '', sleepAt: null,
 
     async boot() {
-      const saved = await kvGet<{ tracks: Track[]; index: number; repeat: Repeat; context: string; position: number } | null>('player', null);
-      if (!saved?.tracks?.length || get().queue.length) return;
+      const saved = await kvGet<{ ids?: string[]; index: number; repeat: Repeat; context: string; position: number } | null>('player', null);
+      const current = saved?.ids?.[saved.index];
+      if (!saved?.ids || !trackOf(current) || get().queue.length) return;
+      const ids = saved.ids.filter((id) => trackOf(id));
+      const index = ids.indexOf(current!);
       resumeAt = saved.position;
-      const track = saved.tracks[saved.index];
-      set({ queue: items(saved.tracks), index: saved.index, repeat: saved.repeat, context: saved.context });
-      useProgress.setState({ position: saved.position, duration: track?.playback === 'preview' ? 30 : (track?.duration ?? 0) });
+      set({ queue: items(ids), index, repeat: saved.repeat, context: saved.context });
+      useProgress.setState({ position: saved.position, duration: trackOf(current)!.duration });
+      settle(index); // файл готов заранее: первое нажатие Play сработает мгновенно
     },
 
-    play(tracks, startAt = 0, context = '') {
-      const chosen = tracks[startAt];
-      if (!chosen) return;
-      const list = useSettings.getState().skipPreviews ? tracks.filter((t) => t === chosen || t.playback === 'full' || t.file) : tracks;
-      const queue = items(list);
-      const at = list.indexOf(chosen);
-      if (get().original) {
-        const rest = shuffled(queue.filter((_, i) => i !== at));
-        start([queue[at], ...rest], 0, context, queue.map((q) => q.uid));
-      } else start(queue, at, context, null);
+    play(ids, startAt = 0, context = '') {
+      if (!ids[startAt]) return;
+      const queue = items(ids);
+      if (get().original) begin([queue[startAt], ...shuffled(queue.filter((_, i) => i !== startAt))], 0, context, queue.map((q) => q.uid));
+      else begin(queue, startAt, context, null);
     },
-    playShuffled(tracks, context = '') {
-      if (!tracks.length) return;
-      const queue = items(tracks);
-      start(shuffled(queue), 0, context, queue.map((q) => q.uid));
+    playShuffled(ids, context = '') {
+      if (!ids.length) return;
+      const queue = items(ids);
+      begin(shuffled(queue), 0, context, queue.map((q) => q.uid));
     },
     toggle() {
       const { playing, index, queue } = get();
@@ -239,28 +238,30 @@ export const usePlayer = create<Player>((set, get) => {
       } else if (loadedUid === queue[index]?.uid) {
         set({ playing: true });
         audio.play().catch(() => set({ playing: false }));
-      } else void load(index);
+      } else load(index);
     },
-    next: () => void advance(false),
+    next: () => advance(false),
     prev() {
       if (audio.currentTime > 3 || get().index <= 0) return get().seek(0);
-      void load(get().index - 1);
+      load(get().index - 1);
     },
-    jump: (i) => void load(i),
+    jump: (i) => load(i),
     seek(sec) {
-      if (loadedUid) audio.currentTime = sec;
+      if (loadedUid && loadedUid === get().queue[get().index]?.uid) audio.currentTime = sec;
       else resumeAt = sec;
       useProgress.setState({ position: sec });
+      setPosition();
     },
-    playNext(tracks) {
-      if (get().index < 0) return get().play(tracks);
+    playNext(ids) {
+      if (get().index < 0) return get().play(ids);
       const { queue, index, original } = get();
-      const add = items(tracks);
+      const add = items(ids);
       set({ queue: [...queue.slice(0, index + 1), ...add, ...queue.slice(index + 1)], original: original && [...original, ...add.map((a) => a.uid)] });
+      settle(index);
     },
-    enqueue(tracks) {
-      if (get().index < 0) return get().play(tracks);
-      const add = items(tracks);
+    enqueue(ids) {
+      if (get().index < 0) return get().play(ids);
+      const add = items(ids);
       set({ queue: [...get().queue, ...add], original: get().original && [...get().original!, ...add.map((a) => a.uid)] });
     },
     removeAt(i) {
@@ -273,6 +274,7 @@ export const usePlayer = create<Player>((set, get) => {
       const current = queue[get().index]?.uid;
       queue.splice(to, 0, ...queue.splice(from, 1));
       set({ queue, index: queue.findIndex((q) => q.uid === current) });
+      settle(get().index);
     },
     clearUpcoming: () => set({ queue: get().queue.slice(0, get().index + 1) }),
     toggleShuffle() {
@@ -286,33 +288,58 @@ export const usePlayer = create<Player>((set, get) => {
       } else {
         set({ original: queue.map((q) => q.uid), queue: [current, ...shuffled(queue.filter((q) => q !== current))], index: 0 });
       }
+      settle(get().index);
     },
     cycleRepeat: () => set({ repeat: ({ off: 'all', all: 'one', one: 'off' } as const)[get().repeat] }),
     setSleep: (sleepAt) => set({ sleepAt }),
-    stop() {
-      token++;
-      audio.pause();
-      audio.removeAttribute('src');
-      loadedUid = 0;
-      set({ queue: [], index: -1, playing: false, loading: false, original: null });
-      void kvSet('player', null);
-    },
   };
 });
 
 export const useCurrent = (): Track | undefined => {
-  const track = usePlayer((s) => s.queue[s.index]?.track);
-  const saved = useLibrary((s) => (track ? s.tracks[track.id] : undefined));
-  return saved ?? track;
+  const id = usePlayer((s) => s.queue[s.index]?.id);
+  return useLibrary((s) => (id ? s.tracks[id] : undefined));
 };
+
+// — Библиотека изменилась под плеером —
+addEventListener('tracks-removed', (e) => {
+  const gone = (e as CustomEvent<Set<string>>).detail;
+  const s = usePlayer.getState();
+  for (const id of gone) {
+    const url = ready.get(id);
+    if (url) { URL.revokeObjectURL(url); ready.delete(id); }
+  }
+  if (!s.queue.some((q) => gone.has(q.id))) return;
+  const current = s.queue[s.index];
+  const queue = s.queue.filter((q) => !gone.has(q.id));
+  if (current && !gone.has(current.id)) return usePlayer.setState({ queue, index: queue.indexOf(current) });
+  // Удалили то, что играет: останавливаемся на следующем.
+  token++;
+  loadedUid = 0;
+  audio.pause();
+  audio.removeAttribute('src');
+  const next = s.queue.slice(s.index + 1).find((q) => !gone.has(q.id)) ?? queue[0];
+  const index = next ? queue.indexOf(next) : -1;
+  usePlayer.setState({ queue, index, playing: false });
+  useProgress.setState({ position: 0, duration: trackOf(next?.id)?.duration ?? 0 });
+});
+addEventListener('audio-replaced', (e) => {
+  const id = (e as CustomEvent<string>).detail;
+  const url = ready.get(id);
+  if (url) { URL.revokeObjectURL(url); ready.delete(id); }
+  const { queue, index, playing, jump } = usePlayer.getState();
+  if (queue[index]?.id !== id) return;
+  loadedUid = 0;
+  if (playing) jump(index);
+  else useProgress.setState({ position: 0, duration: trackOf(id)?.duration ?? 0 });
+});
 
 // — Сохранение очереди и позиции —
 const persist = () => {
   const { queue, index, repeat, context } = usePlayer.getState();
-  if (index < 0) return;
-  // Очередь в сотни треков пишем окном вокруг текущего.
+  if (index < 0) return void kvSet('player', null);
+  // Большую очередь пишем окном вокруг текущего.
   const from = Math.max(0, index - 50);
-  void kvSet('player', { tracks: queue.slice(from, index + 250).map((q) => q.track), index: index - from, repeat, context, position: useProgress.getState().position });
+  void kvSet('player', { ids: queue.slice(from, index + 400).map((q) => q.id), index: index - from, repeat, context, position: useProgress.getState().position });
 };
 let timer = 0;
 usePlayer.subscribe((s, p) => {
@@ -322,10 +349,9 @@ usePlayer.subscribe((s, p) => {
   }
 });
 setInterval(() => {
-  const { playing, loading } = usePlayer.getState();
-  if (!playing) return;
+  if (!usePlayer.getState().playing) return;
   persist();
-  if (!loading) useLibrary.getState().addListened(5);
+  useLibrary.getState().addListened(5);
 }, 5000);
 addEventListener('pagehide', persist);
 
@@ -338,20 +364,27 @@ setInterval(() => {
 }, 1000);
 
 // — Громкость и скорость —
-const applySettings = () => {
+const applySound = () => {
   const { volume, rate } = useSettings.getState();
   if (canSetVolume) audio.volume = volume;
   audio.playbackRate = audio.defaultPlaybackRate = rate;
 };
-useSettings.subscribe(applySettings);
-applySettings();
+useSettings.subscribe((s, p) => { if (s.volume !== p.volume || s.rate !== p.rate) applySound(); });
+applySound();
 
 // — Экран блокировки, клавиши наушников —
 async function updateMediaSession(track: Track) {
   if (!('mediaSession' in navigator)) return;
-  const src = track.coverId ? await coverUrl(track.coverId) : track.artwork;
-  if (usePlayer.getState().queue[usePlayer.getState().index]?.track.id !== track.id) return;
-  navigator.mediaSession.metadata = new MediaMetadata({ title: track.title, artist: track.artist, album: track.album ?? '', artwork: src ? [{ src, sizes: '512x512' }] : [] });
+  const album = track.albumId ? useLibrary.getState().albums[track.albumId] : undefined;
+  const cover = track.coverId ?? album?.coverId;
+  const src = (cover && (await coverUrl(cover))) || ornamentUrl(album?.title ?? track.title);
+  if (usePlayer.getState().queue[usePlayer.getState().index]?.id !== track.id) return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title: track.title, artist: track.artist, album: album?.title ?? '', artwork: [{ src, sizes: '512x512' }] });
+}
+function setPosition() {
+  if ('mediaSession' in navigator && loadedUid && Number.isFinite(audio.duration) && audio.duration > 0) {
+    navigator.mediaSession.setPositionState?.({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration), playbackRate: audio.playbackRate });
+  }
 }
 if ('mediaSession' in navigator) {
   const on = (a: MediaSessionAction, h: MediaSessionActionHandler) => {
@@ -364,9 +397,5 @@ if ('mediaSession' in navigator) {
   on('previoustrack', () => p().prev());
   on('seekto', (d) => d.seekTime !== undefined && p().seek(d.seekTime));
   usePlayer.subscribe((s) => { navigator.mediaSession.playbackState = s.playing ? 'playing' : s.index < 0 ? 'none' : 'paused'; });
-  audio.addEventListener('timeupdate', () => {
-    if (loadedUid && Number.isFinite(audio.duration) && audio.duration > 0) {
-      navigator.mediaSession.setPositionState?.({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration), playbackRate: audio.playbackRate });
-    }
-  });
+  for (const e of ['playing', 'durationchange', 'ratechange']) audio.addEventListener(e, setPosition);
 }

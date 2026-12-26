@@ -1,126 +1,118 @@
 import { create } from 'zustand';
 import { db, kvGet, kvSet } from '../db';
-import { dropCover, saveCover } from '../lib/covers';
-import type { Artist, HistoryEntry, Playlist, Track } from '../types';
+import { dropCover } from '../lib/covers';
+import { newId } from '../lib/id';
+import type { Album, Credit, HistoryEntry, Playlist, Track } from '../types';
 
-interface Library {
-  ready: boolean;
+interface Data {
   tracks: Record<string, Track>;
+  albums: Record<string, Album>;
   playlists: Playlist[];
   favorites: Set<string>;
   history: HistoryEntry[];
-  /** Сколько раз трек запускали. */
+  /** Сколько раз нашид запускали. */
   plays: Record<string, number>;
-  artists: Artist[];
-  /** Сколько секунд музыки прослушано. */
+  /** Сколько секунд прослушано. */
   listened: number;
+  credits: Record<string, Credit>;
+}
+type Restored = Omit<Data, 'tracks' | 'albums' | 'favorites'> & { tracks: Track[]; albums: Album[]; favorites: string[] };
+
+interface Library extends Data {
+  ready: boolean;
   boot: () => Promise<void>;
-  put: (track: Track) => Promise<void>;
+  addMany: (tracks: Track[], albums?: Album[]) => Promise<void>;
   patch: (id: string, patch: Partial<Track>) => Promise<void>;
-  add: (track: Track) => Promise<void>;
-  remove: (id: string) => Promise<void>;
-  removeFile: (id: string) => Promise<void>;
-  toggleFavorite: (track: Track) => Promise<boolean>;
-  toggleArtist: (artist: Artist) => void;
-  recordPlay: (track: Track) => Promise<void>;
+  patchMany: (ids: string[], patch: (t: Track, i: number) => Partial<Track>) => Promise<void>;
+  remove: (ids: string[]) => Promise<void>;
+  toggleFavorite: (id: string) => boolean;
+  recordPlay: (id: string) => void;
   addListened: (sec: number) => void;
   clearHistory: () => void;
-  createPlaylist: (name: string, tracks?: Track[]) => Promise<Playlist>;
+  createPlaylist: (name: string, ids?: string[]) => Promise<Playlist>;
   updatePlaylist: (id: string, patch: Partial<Playlist>) => Promise<void>;
-  addToPlaylist: (id: string, tracks: Track[]) => Promise<number>;
+  addToPlaylist: (id: string, ids: string[]) => Promise<number>;
   deletePlaylist: (id: string) => Promise<void>;
+  createAlbum: (title: string, artist: string, ids?: string[]) => Promise<Album>;
+  updateAlbum: (id: string, patch: Partial<Album>) => Promise<void>;
+  addToAlbum: (id: string, ids: string[]) => Promise<void>;
+  deleteAlbum: (id: string) => Promise<void>;
+  addCredit: (coverId: string, credit: Credit) => void;
+  /** Все обложки, на которые кто-то ссылается. */
+  coverRefs: () => Set<string>;
+  sweepCovers: () => Promise<void>;
+  restore: (data: Restored, replace: boolean) => Promise<void>;
 }
-
-/** Данные каталога обновляем, а то, что сделал пользователь (файл, дата, обложка), сохраняем. */
-const merge = (old: Track | undefined, next: Track): Track =>
-  old?.inLibrary || old?.file ? { ...next, ...old } : next;
 
 export const useLibrary = create<Library>((set, get) => ({
   ready: false,
-  tracks: {},
-  playlists: [],
-  favorites: new Set(),
-  history: [],
-  plays: {},
-  artists: [],
-  listened: 0,
+  tracks: {}, albums: {}, playlists: [], favorites: new Set(), history: [], plays: {}, listened: 0, credits: {},
 
   async boot() {
     const d = await db;
-    const [list, playlists, favorites, history, plays, artists, listened] = await Promise.all([
-      d.getAll('tracks'), d.getAll('playlists'), kvGet<string[]>('favorites', []), kvGet<HistoryEntry[]>('history', []),
-      kvGet<Record<string, number>>('plays', {}), kvGet<Artist[]>('artists', []), kvGet('listened', 0),
+    const [list, albums, playlists, favorites, history, plays, listened, credits] = await Promise.all([
+      d.getAll('tracks'), d.getAll('albums'), d.getAll('playlists'), kvGet<string[]>('favorites', []), kvGet<HistoryEntry[]>('history', []),
+      kvGet<Record<string, number>>('plays', {}), kvGet('listened', 0), kvGet<Record<string, Credit>>('credits', {}),
     ]);
+    const tracks = Object.fromEntries(list.map((t) => [t.id, t]));
+    const has = (id: string) => id in tracks;
     set({
-      tracks: Object.fromEntries(list.map((t) => [t.id, t])), playlists: playlists.sort((a, b) => b.updatedAt - a.updatedAt),
-      favorites: new Set(favorites), history, plays, artists, listened, ready: true,
+      tracks, albums: Object.fromEntries(albums.map((a) => [a.id, a])), playlists: playlists.map((p) => ({ ...p, trackIds: p.trackIds.filter(has) })).sort((a, b) => b.updatedAt - a.updatedAt),
+      favorites: new Set(favorites.filter(has)), history: history.filter((h) => has(h.trackId)), plays, listened, credits, ready: true,
     });
   },
 
-  async put(track) {
-    const next = merge(get().tracks[track.id], track);
-    set({ tracks: { ...get().tracks, [track.id]: next } });
-    await (await db).put('tracks', next);
+  async addMany(list, albums = []) {
+    set((s) => ({ tracks: { ...s.tracks, ...Object.fromEntries(list.map((t) => [t.id, t])) }, albums: albums.length ? { ...s.albums, ...Object.fromEntries(albums.map((a) => [a.id, a])) } : s.albums }));
+    const tx = (await db).transaction(['tracks', 'albums'], 'readwrite');
+    for (const t of list) void tx.objectStore('tracks').put(t);
+    for (const a of albums) void tx.objectStore('albums').put(a);
+    await tx.done;
   },
-  async patch(id, patch) {
-    const old = get().tracks[id];
-    if (!old) return;
-    const next = { ...old, ...patch };
-    set({ tracks: { ...get().tracks, [id]: next } });
-    await (await db).put('tracks', next);
-  },
-  async add(track) {
-    await get().put(track);
-    await get().patch(track.id, { inLibrary: true, addedAt: get().tracks[track.id].inLibrary ? get().tracks[track.id].addedAt : Date.now() });
+  patch: (id, patch) => get().patchMany([id], () => patch),
+  async patchMany(ids, patch) {
+    const { tracks } = get();
+    const next = ids.flatMap((id, i) => (tracks[id] ? [{ ...tracks[id], ...patch(tracks[id], i) }] : []));
+    if (next.length) await get().addMany(next);
   },
 
-  async remove(id) {
-    const { tracks, favorites, playlists, history } = get();
-    const track = tracks[id];
-    const { [id]: _, ...rest } = tracks;
-    const fav = new Set(favorites);
-    fav.delete(id);
-    const hist = history.filter((h) => h.trackId !== id);
-    set({ tracks: rest, favorites: fav, history: hist });
-    for (const p of playlists) if (p.trackIds.includes(id)) await get().updatePlaylist(p.id, { trackIds: p.trackIds.filter((t) => t !== id) });
-    const d = await db;
-    await Promise.all([d.delete('tracks', id), d.delete('files', id), kvSet('favorites', [...fav]), kvSet('history', hist)]);
-    // Обложка может быть общей для всего альбома — удаляем её вместе с последним треком.
-    if (track?.coverId && !Object.values(rest).some((t) => t.coverId === track.coverId)) await dropCover(track.coverId);
+  async remove(ids) {
+    const gone = new Set(ids);
+    const s = get();
+    const tracks = Object.fromEntries(Object.entries(s.tracks).filter(([id]) => !gone.has(id)));
+    const favorites = new Set([...s.favorites].filter((id) => !gone.has(id)));
+    const history = s.history.filter((h) => !gone.has(h.trackId));
+    const touched = s.playlists.filter((p) => p.trackIds.some((id) => gone.has(id))).map((p) => ({ ...p, trackIds: p.trackIds.filter((id) => !gone.has(id)) }));
+    // Альбом, из которого удалили последний нашид, тоже больше не нужен.
+    const left = new Set(Object.values(tracks).map((t) => t.albumId));
+    const empty = [...new Set(ids.map((id) => s.tracks[id]?.albumId))].filter((a): a is string => Boolean(a) && !left.has(a));
+    const albums = Object.fromEntries(Object.entries(s.albums).filter(([id]) => !empty.includes(id)));
+    set({ tracks, favorites, history, albums, playlists: s.playlists.map((p) => touched.find((t) => t.id === p.id) ?? p) });
+    dispatchEvent(new CustomEvent('tracks-removed', { detail: gone }));
+    const tx = (await db).transaction(['tracks', 'files', 'waves', 'albums', 'playlists', 'kv'], 'readwrite');
+    for (const id of ids) for (const name of ['tracks', 'files', 'waves'] as const) void tx.objectStore(name).delete(id);
+    for (const id of empty) void tx.objectStore('albums').delete(id);
+    for (const p of touched) void tx.objectStore('playlists').put(p);
+    void tx.objectStore('kv').put([...favorites], 'favorites');
+    void tx.objectStore('kv').put(history, 'history');
+    await tx.done;
+    await get().sweepCovers();
   },
 
-  async removeFile(id) {
-    const { tracks, favorites, playlists } = get();
-    if (tracks[id]?.origin === 'imported') return get().remove(id);
-    await (await db).delete('files', id);
-    const keep = favorites.has(id) || playlists.some((p) => p.trackIds.includes(id));
-    await get().patch(id, { file: undefined, origin: undefined, inLibrary: keep });
-  },
-
-  async toggleFavorite(track) {
+  toggleFavorite(id) {
     const favorites = new Set(get().favorites);
-    const on = !favorites.has(track.id);
-    if (on) favorites.add(track.id);
-    else favorites.delete(track.id);
+    const on = !favorites.delete(id);
+    if (on) favorites.add(id);
     set({ favorites });
-    if (on) await get().add(track);
-    await kvSet('favorites', [...favorites]);
+    void kvSet('favorites', [...favorites]);
     return on;
   },
-
-  toggleArtist(artist) {
-    const has = get().artists.some((a) => a.id === artist.id);
-    const artists = has ? get().artists.filter((a) => a.id !== artist.id) : [artist, ...get().artists];
-    set({ artists });
-    void kvSet('artists', artists);
-  },
-
-  async recordPlay(track) {
-    await get().put(track);
-    const history = [{ trackId: track.id, at: Date.now() }, ...get().history.filter((h) => h.trackId !== track.id)].slice(0, 300);
-    const plays = { ...get().plays, [track.id]: (get().plays[track.id] ?? 0) + 1 };
+  recordPlay(id) {
+    const history = [{ trackId: id, at: Date.now() }, ...get().history.filter((h) => h.trackId !== id)].slice(0, 300);
+    const plays = { ...get().plays, [id]: (get().plays[id] ?? 0) + 1 };
     set({ history, plays });
-    await Promise.all([kvSet('history', history), kvSet('plays', plays)]);
+    void kvSet('history', history);
+    void kvSet('plays', plays);
   },
   addListened(sec) {
     const listened = get().listened + sec;
@@ -129,17 +121,14 @@ export const useLibrary = create<Library>((set, get) => ({
   },
   clearHistory() {
     set({ history: [], plays: {}, listened: 0 });
-    void kvSet('listened', 0);
-    void kvSet('history', []);
-    void kvSet('plays', {});
+    for (const [k, v] of [['history', []], ['plays', {}], ['listened', 0]] as const) void kvSet(k, v);
   },
 
-  async createPlaylist(name, tracks = []) {
+  async createPlaylist(name, ids = []) {
     const now = Date.now();
-    const p: Playlist = { id: crypto.randomUUID?.() ?? `p${now}${Math.random()}`, name, trackIds: [], createdAt: now, updatedAt: now };
+    const p: Playlist = { id: newId('list'), name, trackIds: [...new Set(ids)], createdAt: now, updatedAt: now };
     set({ playlists: [p, ...get().playlists] });
     await (await db).put('playlists', p);
-    if (tracks.length) await get().addToPlaylist(p.id, tracks);
     return p;
   },
   async updatePlaylist(id, patch) {
@@ -148,28 +137,92 @@ export const useLibrary = create<Library>((set, get) => ({
     const next = { ...old, ...patch, updatedAt: Date.now() };
     set({ playlists: get().playlists.map((p) => (p.id === id ? next : p)) });
     await (await db).put('playlists', next);
+    if ('coverId' in patch) await get().sweepCovers();
   },
-  async addToPlaylist(id, tracks) {
+  async addToPlaylist(id, ids) {
     const p = get().playlists.find((x) => x.id === id);
     if (!p) return 0;
-    const fresh = tracks.filter((t) => !p.trackIds.includes(t.id));
-    for (const t of fresh) await get().add(t);
-    if (fresh.length) await get().updatePlaylist(id, { trackIds: [...(get().playlists.find((x) => x.id === id)?.trackIds ?? []), ...fresh.map((t) => t.id)] });
+    const fresh = [...new Set(ids)].filter((t) => !p.trackIds.includes(t));
+    if (fresh.length) await get().updatePlaylist(id, { trackIds: [...p.trackIds, ...fresh] });
     return fresh.length;
   },
   async deletePlaylist(id) {
-    const p = get().playlists.find((x) => x.id === id);
     set({ playlists: get().playlists.filter((x) => x.id !== id) });
     await (await db).delete('playlists', id);
-    if (p?.coverId) await dropCover(p.coverId);
+    await get().sweepCovers();
+  },
+
+  async createAlbum(title, artist, ids = []) {
+    const a: Album = { id: newId('album'), title, artist, createdAt: Date.now() };
+    await get().addMany([], [a]);
+    if (ids.length) await get().addToAlbum(a.id, ids);
+    return a;
+  },
+  async updateAlbum(id, patch) {
+    const old = get().albums[id];
+    if (!old) return;
+    await get().addMany([], [{ ...old, ...patch }]);
+    if ('coverId' in patch) await get().sweepCovers();
+  },
+  async addToAlbum(id, ids) {
+    const last = Object.values(get().tracks).reduce((n, t) => (t.albumId === id ? Math.max(n, t.trackNo ?? 0) : n), 0);
+    await get().patchMany(ids.filter((t) => get().tracks[t]?.albumId !== id), (_, i) => ({ albumId: id, trackNo: last + i + 1 }));
+  },
+  async deleteAlbum(id) {
+    await get().patchMany(Object.values(get().tracks).filter((t) => t.albumId === id).map((t) => t.id), () => ({ albumId: undefined, trackNo: undefined }));
+    const { [id]: _, ...albums } = get().albums;
+    set({ albums });
+    await (await db).delete('albums', id);
+    await get().sweepCovers();
+  },
+
+  addCredit(coverId, credit) {
+    const credits = { ...get().credits, [coverId]: credit };
+    set({ credits });
+    void kvSet('credits', credits);
+  },
+  coverRefs() {
+    const s = get();
+    const refs = new Set<string>();
+    for (const t of Object.values(s.tracks)) for (const id of [t.coverId, t.ownCoverId]) if (id) refs.add(id);
+    for (const x of [...Object.values(s.albums), ...s.playlists]) if (x.coverId) refs.add(x.coverId);
+    return refs;
+  },
+  async sweepCovers() {
+    const d = await db;
+    const refs = get().coverRefs();
+    const extra = (await d.getAllKeys('covers')).filter((id) => /^c[0-9a-z]+$/.test(id) && !refs.has(id));
+    await Promise.all(extra.map(dropCover));
+  },
+
+  async restore(data, replace) {
+    const s = get();
+    const byId = <T extends { id: string }>(l: T[]) => Object.fromEntries(l.map((x) => [x.id, x]));
+    const tracks = replace ? byId(data.tracks) : { ...s.tracks, ...byId(data.tracks) };
+    const used = new Set(Object.values(tracks).map((t) => t.albumId));
+    const albums = { ...(replace ? {} : byId(data.albums.filter((a) => used.has(a.id)))), ...(replace ? byId(data.albums) : s.albums) };
+    const lists = replace ? data.playlists : [...s.playlists.map((p) => {
+      const twin = data.playlists.find((x) => x.id === p.id);
+      return twin ? { ...p, trackIds: [...new Set([...p.trackIds, ...twin.trackIds])] } : p;
+    }), ...data.playlists.filter((x) => !s.playlists.some((p) => p.id === x.id))];
+    const favorites = new Set(replace ? data.favorites : [...s.favorites, ...data.favorites]);
+    const seen = new Set<string>();
+    const history = [...(replace ? [] : s.history), ...data.history].sort((a, b) => b.at - a.at).filter((h) => !seen.has(h.trackId) && seen.add(h.trackId)).slice(0, 300);
+    const plays = replace ? data.plays : { ...data.plays, ...s.plays };
+    const listened = replace ? data.listened : Math.max(s.listened, data.listened);
+    const credits = { ...data.credits, ...s.credits };
+    const gone = Object.keys(s.tracks).filter((id) => !tracks[id]);
+
+    const tx = (await db).transaction(['tracks', 'files', 'waves', 'albums', 'playlists', 'kv'], 'readwrite');
+    if (replace) for (const name of ['tracks', 'albums', 'playlists'] as const) void tx.objectStore(name).clear();
+    for (const t of Object.values(tracks)) void tx.objectStore('tracks').put(t);
+    for (const a of Object.values(albums)) void tx.objectStore('albums').put(a);
+    for (const p of lists) void tx.objectStore('playlists').put(p);
+    for (const id of gone) { void tx.objectStore('files').delete(id); void tx.objectStore('waves').delete(id); }
+    for (const [k, v] of Object.entries({ favorites: [...favorites], history, plays, listened, credits })) void tx.objectStore('kv').put(v, k);
+    await tx.done;
+    set({ tracks, albums, playlists: lists, favorites, history, plays, listened, credits });
+    if (gone.length) dispatchEvent(new CustomEvent('tracks-removed', { detail: new Set(gone) }));
+    await get().sweepCovers();
   },
 }));
-
-export async function setCover(owner: { track?: Track; playlist?: Playlist }, image: Blob) {
-  const coverId = await saveCover(image);
-  const { patch, updatePlaylist } = useLibrary.getState();
-  if (owner.track) await patch(owner.track.id, { coverId });
-  if (owner.playlist) await updatePlaylist(owner.playlist.id, { coverId });
-}
-
-export const libraryTracks = (tracks: Record<string, Track>) => Object.values(tracks).filter((t) => t.inLibrary);

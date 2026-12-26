@@ -1,14 +1,22 @@
 import { create } from 'zustand';
-import type { Track } from '../types';
 
 export interface Toast { id: number; text: string; kind?: 'error'; action?: { label: string; run: () => void } }
+export type CoverTarget = { kind: 'tracks'; ids: string[] } | { kind: 'album'; id: string } | { kind: 'playlist'; id: string };
 export type Dialog =
-  | { kind: 'menu'; track: Track; at?: { x: number; y: number }; playlistId?: string; index?: number }
-  | { kind: 'addTo'; tracks: Track[] }
-  | { kind: 'edit'; track: Track }
+  | { kind: 'menu'; id: string; at?: { x: number; y: number }; playlistId?: string }
+  | { kind: 'addTo'; ids: string[] }
+  | { kind: 'toAlbum'; ids: string[] }
+  | { kind: 'edit'; id: string }
+  | { kind: 'replace'; id: string }
+  | { kind: 'cover'; target: CoverTarget }
+  | { kind: 'album'; id?: string; ids?: string[] }
+  | { kind: 'pick'; title: string; skip: string[]; run: (ids: string[]) => void }
   | { kind: 'prompt'; title: string; value: string; placeholder?: string; ok: string; run: (v: string) => void }
   | { kind: 'confirm'; title: string; text?: string; ok: string; run: () => void }
-  | { kind: 'import' };
+  | { kind: 'import'; albumId?: string; playlistId?: string }
+  | { kind: 'backup' }
+  | { kind: 'restore'; file: File }
+  | { kind: 'credits' };
 
 interface Ui {
   toasts: Toast[];
@@ -31,7 +39,7 @@ export const useUi = create<Ui>((set, get) => ({
   toast(text, opts) {
     const id = ++seq;
     set({ toasts: [...get().toasts.filter((t) => t.text !== text).slice(-2), { id, text, ...opts }] });
-    setTimeout(() => get().dismiss(id), opts?.action || opts?.kind ? 6000 : 3000);
+    setTimeout(() => get().dismiss(id), opts?.action || opts?.kind ? 6000 : 2600);
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
   open: (dialog) => set({ dialog }),
@@ -40,3 +48,4 @@ export const useUi = create<Ui>((set, get) => ({
 }));
 
 export const toast: Ui['toast'] = (text, opts) => useUi.getState().toast(text, opts);
+export const openDialog = (d: Dialog) => useUi.getState().open(d);

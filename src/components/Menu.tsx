@@ -1,20 +1,19 @@
 import { useEffect, useRef } from 'react';
+import { iconUrl } from '../lib/icons';
 import { go, href, useRoute } from '../router';
-import { useDownloads } from '../stores/downloads';
 import { useLibrary } from '../stores/library';
-import { useUi } from '../stores/ui';
-import { Avatar } from '../pages/Profile';
 import { useSettings } from '../stores/settings';
-import { Icon, Logo, type IconName } from './Icon';
+import { openDialog, useUi } from '../stores/ui';
+import { Avatar } from './Avatar';
+import { Icon, type IconName } from './Icon';
 
 type Item = [name: string, id: string, label: string, icon: IconName];
 const MENU: Item[] = [
-  ['home', '', 'Главная', 'home'], ['search', '', 'Поиск', 'search'], ['library', '', 'Моя музыка', 'library'], ['library', 'playlists', 'Плейлисты', 'playlist'],
-  ['library', 'favorites', 'Любимое', 'heart'], ['downloads', '', 'Загрузки', 'download'], ['profile', '', 'Настройки', 'settings'],
+  ['home', '', 'Главная', 'home'], ['search', '', 'Поиск', 'search'], ['library', '', 'Моя музыка', 'library'], ['library', 'albums', 'Альбомы', 'album'], ['library', 'playlists', 'Плейлисты', 'playlist'],
+  ['library', 'favorites', 'Любимое', 'heart'], ['design', '', 'Оформление', 'palette'], ['settings', '', 'Настройки', 'settings'],
 ];
-const TABS: Item[] = [MENU[0], MENU[1], ['library', '', 'Музыка', 'library'], MENU[5], MENU[6]];
-
-const PARENT: Record<string, [string, string]> = { 'my-album': ['library', ''], 'my-artist': ['library', ''], playlist: ['library', 'playlists'], genre: ['search', ''] };
+const TABS: Item[] = [MENU[0], ['library', '', 'Музыка', 'library'], ['library', 'playlists', 'Плейлисты', 'playlist'], MENU[7]];
+const PARENT: Record<string, [string, string]> = { album: ['library', 'albums'], artist: ['library', ''], playlist: ['library', 'playlists'], profile: ['settings', ''] };
 
 /** Индекс активного пункта: сначала точное совпадение раздела, затем раздел целиком. */
 function useActive(items: Item[]) {
@@ -23,35 +22,37 @@ function useActive(items: Item[]) {
   const exact = items.findIndex((i) => i[0] === name && i[1] === id);
   return exact >= 0 ? exact : items.findIndex((i) => i[0] === name && !i[1]);
 }
+const nav = (name: string, id = '') => (e: React.MouseEvent) => { e.preventDefault(); useUi.getState().setMenu(false); go(name, id); };
+const link = ([name, id, label, icon]: Item, on: boolean, size: number) => (
+  <a key={label} href={href(name, id)} aria-current={on ? 'page' : undefined} onClick={nav(name, id)}><Icon name={icon} size={size} /><span>{label}</span></a>
+);
 
-function Links({ items, size }: { items: Item[]; size: number }) {
-  const active = useActive(items);
-  const busy = useDownloads((s) => Object.values(s.jobs).filter((j) => j.status !== 'error').length);
+/** Нижние вкладки: посередине — «Добавить», главное действие приложения. */
+export function Tabs() {
+  const active = useActive(TABS);
+  const slot = active > 1 ? active + 1 : active;
   return (
-    <>
-      <i className="glow" data-off={active < 0} style={{ '--i': Math.max(0, active) } as React.CSSProperties} />
-      {items.map(([name, id, label, icon], i) => (
-        <a key={label} href={href(name, id)} aria-current={i === active ? 'page' : undefined} onClick={(e) => { e.preventDefault(); useUi.getState().setMenu(false); go(name, id); }}>
-          <span className="nav-icon"><Icon name={icon} size={size} />{name === 'downloads' && busy > 0 && <em>{busy}</em>}</span><span>{label}</span>
-        </a>
-      ))}
-    </>
+    <nav className="tabs" aria-label="Разделы">
+      <i className="glow" data-off={active < 0} style={{ '--i': Math.max(0, slot) } as React.CSSProperties} />
+      {TABS.slice(0, 2).map((t, i) => link(t, i === active, 23))}
+      <button className="add" aria-label="Добавить музыку" onClick={() => openDialog({ kind: 'import' })}><Icon name="plus" size={26} /></button>
+      {TABS.slice(2).map((t, i) => link(t, i + 2 === active, 23))}
+    </nav>
   );
 }
 
-export const Tabs = () => <nav className="tabs" aria-label="Разделы"><Links items={TABS} size={23} /></nav>;
-
 function Body({ face }: { face: number }) {
   const route = useRoute();
+  const active = useActive(MENU);
   const playlists = useLibrary((s) => s.playlists);
   const name = useSettings((s) => s.name);
-  const nav = (n: string, id = '') => (e: React.MouseEvent) => { e.preventDefault(); useUi.getState().setMenu(false); go(n, id); };
+  const icon = useSettings((s) => s.icon);
   return (
     <>
-      <a className="brand" href={href('home')} onClick={nav('home')}><Logo size={38} /><b>Фермата</b></a>
-      <nav className="side-nav" aria-label="Меню"><Links items={MENU} size={22} /></nav>
+      <a className="brand" href={href('home')} onClick={nav('home')}><img src={iconUrl(icon)} alt="" /><b>Фермата</b></a>
+      <nav className="side-nav" aria-label="Меню"><i className="glow" data-off={active < 0} style={{ '--i': Math.max(0, active) } as React.CSSProperties} />{MENU.map((m, i) => link(m, i === active, 22))}</nav>
       <div className="side-lists">{playlists.length > 0 && <span>Мои плейлисты</span>}{playlists.map((p) => <a key={p.id} href={href('playlist', p.id)} onClick={nav('playlist', p.id)} aria-current={route.name === 'playlist' && route.id === p.id ? 'page' : undefined}>{p.name}</a>)}</div>
-      <a className="side-me" href={href('profile')} onClick={nav('profile')}><Avatar key={face} size={36} /><span>{name || 'Профиль'}</span></a>
+      <a className="side-me" href={href('settings')} onClick={nav('settings')}><Avatar key={face} size={36} /><span>{name || 'Профиль'}</span></a>
     </>
   );
 }

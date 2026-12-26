@@ -1,129 +1,91 @@
-import { useMemo, useState } from 'react';
-import { ArtistCard, Chips, Empty, PlayButtons, goSearch } from '../components/bits';
-import { Cover } from '../components/Cover';
+import { useDeferredValue, useMemo, useState } from 'react';
+import { AlbumCard, ArtistCard, Chips, Empty, PlayButtons, PlaylistCard } from '../components/bits';
+import { askRemove } from '../components/Dialogs';
 import { Icon, type IconName } from '../components/Icon';
-import { PlaylistCover } from '../components/PlaylistCover';
 import { TrackList } from '../components/TrackRow';
-import { songs } from '../lib/text';
+import { useCatalog, type Sort } from '../lib/catalog';
+import { bytes, songs } from '../lib/text';
 import { go, href } from '../router';
-import { libraryTracks, useLibrary } from '../stores/library';
-import { useUi } from '../stores/ui';
-import type { Track } from '../types';
+import { useLibrary } from '../stores/library';
+import { openDialog } from '../stores/ui';
 
-type Sort = 'date' | 'title' | 'artist';
-const cmp = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' }).compare;
-const SORT: Record<Sort, (a: Track, b: Track) => number> = {
-  date: (a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0),
-  title: (a, b) => cmp(a.title, b.title),
-  artist: (a, b) => cmp(a.artist, b.artist) || cmp(a.album ?? '', b.album ?? '') || (a.trackNo ?? 0) - (b.trackNo ?? 0),
-};
 const SECTIONS: [string, string, IconName][] = [
-  ['songs', 'Песни', 'music'], ['albums', 'Альбомы', 'album'], ['artists', 'Исполнители', 'profile'], ['playlists', 'Плейлисты', 'playlist'],
-  ['favorites', 'Любимое', 'heart'], ['recent', 'Недавно добавленные', 'plus'], ['history', 'История', 'clock'], ['downloaded', 'Загруженная музыка', 'download'], ['imported', 'Импортированные файлы', 'folder'],
+  ['songs', 'Все нашиды', 'music'], ['albums', 'Альбомы', 'album'], ['artists', 'Исполнители', 'profile'], ['playlists', 'Плейлисты', 'playlist'],
+  ['favorites', 'Любимое', 'heart'], ['recent', 'Недавно добавленное', 'plus'], ['history', 'История', 'clock'],
 ];
-
-export const openImport = () => useUi.getState().open({ kind: 'import' });
-export const newPlaylist = () => useUi.getState().open({ kind: 'prompt', title: 'Новый плейлист', value: '', placeholder: 'Название', ok: 'Создать', run: (name) => void useLibrary.getState().createPlaylist(name).then((p) => go('playlist', p.id)) });
-
-const groupBy = (list: Track[], key: (t: Track) => string | undefined) => {
-  const map = new Map<string, Track[]>();
-  for (const t of list) {
-    const k = key(t);
-    if (k) map.set(k, [...(map.get(k) ?? []), t]);
-  }
-  return [...map];
-};
-export const groupAlbums = (list: Track[]) => {
-  return groupBy(list, (t) => t.album).map(([title, tracks]) => ({ title, tracks, artist: new Set(tracks.map((t) => t.artist)).size > 1 ? 'Разные исполнители' : tracks[0].artist, cover: tracks.find((t) => t.coverId || t.artwork) }));
-};
-
-const LocalAlbum = ({ a }: { a: ReturnType<typeof groupAlbums>[number] }) => (
-  <a className="card" href={href('my-album', a.title)}><Cover src={a.cover?.artwork} coverId={a.cover?.coverId} seed={a.title} /><b>{a.title}</b><span>{a.artist}</span></a>
-);
+const addMusic = () => openDialog({ kind: 'import' });
+export const newPlaylist = () => openDialog({ kind: 'prompt', title: 'Новый плейлист', value: '', placeholder: 'Название', ok: 'Создать', run: (name) => void useLibrary.getState().createPlaylist(name).then((p) => go('playlist', p.id)) });
+const newAlbum = () => openDialog({ kind: 'album' });
+let lastSort: Sort = 'date';
 
 export function Library({ section }: { section: string }) {
   const { tracks, favorites, playlists, history } = useLibrary();
-  const [sort, setSort] = useState<Sort>('date');
-  const [filter, setFilter] = useState('');
-  const all = useMemo(() => libraryTracks(tracks), [tracks]);
+  const catalog = useCatalog();
+  const [sort, setSort] = useState<Sort>(lastSort);
+  const [text, setText] = useState('');
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const filter = useDeferredValue(text.trim());
   const current = SECTIONS.find((s) => s[0] === section);
+
   const shown = useMemo(() => {
-    const f = filter.trim().toLowerCase();
-    if (section === 'history') return history.map((h) => tracks[h.trackId]).filter((t) => t && (!f || `${t.title} ${t.artist}`.toLowerCase().includes(f)));
-    const base = section === 'favorites' ? all.filter((t) => favorites.has(t.id)) : section === 'downloaded' ? all.filter((t) => t.origin === 'downloaded') : section === 'imported' ? all.filter((t) => t.origin === 'imported') : all;
-    const list = base.filter((t) => !f || `${t.title} ${t.artist} ${t.album ?? ''}`.toLowerCase().includes(f)).sort(SORT[section === 'recent' ? 'date' : sort]);
-    return section === 'recent' ? list.slice(0, 100) : list;
-  }, [all, favorites, section, sort, filter, history, tracks]);
+    const hit = filter ? new Set(catalog.search(filter).tracks) : null;
+    const base = section === 'history' ? history.flatMap((h) => tracks[h.trackId] ?? [])
+      : section === 'recent' ? catalog.sorted('date').slice(0, 200)
+        : section === 'favorites' ? catalog.sorted(sort).filter((t) => favorites.has(t.id)) : catalog.sorted(sort);
+    return hit ? base.filter((t) => hit.has(t)) : base;
+  }, [catalog, section, sort, filter, favorites, history, tracks]);
 
-  const importBtn = <button className="btn" onClick={openImport}><Icon name="plus" size={18} />Добавить музыку</button>;
-
+  const importBtn = <button className="btn" onClick={addMusic}><Icon name="plus" size={18} />Добавить</button>;
   if (!current) {
-    const latest = [...all].sort(SORT.date).slice(0, 6);
+    const count: Record<string, number | undefined> = { songs: catalog.all.length, albums: catalog.albumList.length, artists: catalog.artists.length, playlists: playlists.length, favorites: favorites.size };
     return (
       <>
         <div className="page-head"><h1>Моя музыка</h1>{importBtn}</div>
-        <nav className="lib-nav" aria-label="Разделы моей музыки">
-          {SECTIONS.map(([id, name, icon]) => {
-            const n = { songs: all.length, albums: new Set(all.map((t) => t.album).filter(Boolean)).size, artists: new Set(all.map((t) => t.artist)).size, playlists: playlists.length, favorites: favorites.size, recent: undefined, history: undefined, downloaded: all.filter((t) => t.origin === 'downloaded').length, imported: all.filter((t) => t.origin === 'imported').length }[id];
-            return <a key={id} href={href('library', id)}><Icon name={icon} size={24} /><b>{name}</b>{n !== undefined && <span>{n}</span>}<Icon name="right" size={16} /></a>;
-          })}
-        </nav>
-        {all.length ? <section><header><h2>Недавно добавленные</h2><a className="link" href={href('library', 'recent')}>Все</a></header><TrackList tracks={latest} context="Недавно добавленные" /></section>
-          : <Empty icon="music" title="Здесь будет ваша музыка" text="Добавьте файлы с устройства или найдите песни в поиске и сохраните их сердечком."><button className="btn primary" onClick={openImport}>Добавить музыку</button><button className="btn" onClick={goSearch}>Открыть поиск</button></Empty>}
+        <nav className="lib-nav" aria-label="Разделы моей музыки">{SECTIONS.map(([id, name, icon]) => <a key={id} href={href('library', id)}><Icon name={icon} size={24} /><b>{name}</b>{count[id] !== undefined && <span>{count[id]}</span>}</a>)}</nav>
+        {catalog.all.length ? <section><header><h2>Недавно добавленное</h2><a className="link" href={href('library', 'recent')}>Все</a></header><TrackList tracks={catalog.sorted('date')} context="Недавно добавленное" limit={8} /></section>
+          : <Empty icon="music" title="Здесь будет ваша музыка" text="Добавьте файлы с устройства: MP3, M4A, FLAC, WAV и другие."><button className="btn primary" onClick={addMusic}>Добавить музыку</button></Empty>}
       </>
     );
   }
-
-  if (section === 'playlists') {
-    return (
-      <>
-        <div className="page-head"><h1>Плейлисты</h1><button className="btn" onClick={newPlaylist}><Icon name="plus" size={18} />Новый</button></div>
-        {playlists.length ? <div className="grid">{playlists.map((p) => <a className="card" key={p.id} href={href('playlist', p.id)}><PlaylistCover playlist={p} /><b>{p.name}</b><span>{songs(p.trackIds.length)}</span></a>)}</div>
-          : <Empty icon="playlist" title="Плейлистов пока нет" text="Соберите первый: добавляйте в него и найденные песни, и свои файлы."><button className="btn primary" onClick={newPlaylist}>Создать плейлист</button></Empty>}
-      </>
-    );
-  }
-
-  const empties: Record<string, [string, string]> = {
-    favorites: ['Любимых песен пока нет', 'Нажмите на сердечко у любой песни, и она появится здесь.'],
-    history: ['История пуста', 'Здесь появятся песни, которые вы слушали.'],
-    downloaded: ['Загрузок пока нет', 'Нажмите на стрелку у трека, который разрешено скачивать.'],
-    imported: ['Своих файлов пока нет', 'Добавьте MP3, FLAC, WAV или M4A с этого устройства.'],
-  };
-  const [emptyTitle, emptyText] = empties[section] ?? ['Здесь пока пусто', 'Добавьте файлы с устройства или найдите музыку в поиске.'];
-  const cards = section === 'albums' || section === 'artists';
-  const artists = section === 'artists' ? groupBy(shown, (t) => t.artist).sort((a, b) => cmp(a[0], b[0])) : [];
-
-  return (
+  if (section === 'playlists') return (
     <>
-      <div className="page-head"><h1>{current[1]}</h1>{section === 'imported' && importBtn}</div>
-      {(shown.length > 0 || filter) && <div className="toolbar">
-        <input id="lib-filter" type="search" className="field" placeholder="Найти в этом разделе" aria-label="Найти в этом разделе" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        {!cards && section !== 'recent' && section !== 'history' && <Chips<Sort> label="Сортировка" value={sort} onChange={setSort} items={[['date', 'По дате'], ['title', 'По названию'], ['artist', 'По исполнителю']]} />}
-      </div>}
-      {!shown.length ? (filter ? <Empty icon="search" title="Ничего не нашлось" /> : <Empty icon={current[2]} title={emptyTitle} text={emptyText}>{section === 'imported' ? <button className="btn primary" onClick={openImport}>Добавить музыку</button> : <button className="btn primary" onClick={goSearch}>Открыть поиск</button>}</Empty>)
-        : section === 'albums' ? <div className="grid">{groupAlbums(shown).sort((a, b) => cmp(a.title, b.title)).map((a) => <LocalAlbum key={a.title} a={a} />)}</div>
-        : section === 'artists' ? <div className="grid">{artists.map(([name, list]) => <a className="card artist" key={name} href={href('my-artist', name)}><Cover round seed={name} src={list.find((t) => t.artwork)?.artwork} coverId={list.find((t) => t.coverId)?.coverId} /><b>{name}</b><span>{songs(list.length)}</span></a>)}</div>
-        : <><PlayButtons tracks={shown} context={current[1]} /><TrackList tracks={shown} context={current[1]} /><p className="muted pad">{songs(shown.length)}</p></>}
+      <div className="page-head"><h1>Плейлисты</h1><button className="btn" onClick={newPlaylist}><Icon name="plus" size={18} />Новый</button></div>
+      {playlists.length ? <div className="grid">{playlists.map((p) => <PlaylistCard key={p.id} playlist={p} />)}</div> : <Empty icon="playlist" title="Плейлистов пока нет" text="Соберите нашиды под настроение: для утра, дороги или Рамадана."><button className="btn primary" onClick={newPlaylist}>Создать плейлист</button></Empty>}
     </>
   );
-}
+  if (section === 'albums') return (
+    <>
+      <div className="page-head"><h1>Альбомы</h1><button className="btn" onClick={newAlbum}><Icon name="plus" size={18} />Новый</button></div>
+      {catalog.albumList.length ? <div className="grid">{catalog.albumList.map((a) => <AlbumCard key={a.id} album={a} />)}</div> : <Empty icon="album" title="Альбомов пока нет" text="Они появятся сами, если альбом указан в файле. Или создайте свой."><button className="btn primary" onClick={newAlbum}>Создать альбом</button></Empty>}
+    </>
+  );
+  if (section === 'artists') return <><h1>Исполнители</h1>{catalog.artists.length ? <div className="grid">{catalog.artists.map((a) => <ArtistCard key={a.name} artist={a} />)}</div> : <Empty icon="profile" title="Исполнителей пока нет"><button className="btn primary" onClick={addMusic}>Добавить музыку</button></Empty>}</>;
 
-/** Альбом или исполнитель, собранный из песен медиатеки. */
-export function LocalCollection({ kind, name }: { kind: 'my-album' | 'my-artist'; name: string }) {
-  const tracks = useLibrary((s) => s.tracks);
-  const isAlbum = kind === 'my-album';
-  const list = libraryTracks(tracks).filter((t) => (isAlbum ? t.album : t.artist) === name).sort(isAlbum ? (a, b) => (a.trackNo ?? 999) - (b.trackNo ?? 999) || cmp(a.title, b.title) : SORT.artist);
-  if (!list.length) return <Empty icon="music" title="Здесь больше ничего нет" text="Песни удалены или переименованы."><button className="btn" onClick={() => go('library')}>В мою музыку</button></Empty>;
-  const art = list.find((t) => t.coverId || t.artwork);
-  const albums = isAlbum ? [] : groupAlbums(list);
-  const remote = list.find((t) => t.artistId);
+  const empty: Record<string, [string, string]> = { favorites: ['Любимых нашидов пока нет', 'Нажмите на сердечко в плеере или в меню нашида.'], history: ['История пуста', 'Здесь появится то, что вы слушали.'] };
+  const [emptyTitle, emptyText] = empty[section] ?? ['Здесь пока пусто', 'Добавьте файлы с этого устройства.'];
+  const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
+  const chosen = picked ? shown.filter((t) => picked.has(t.id)) : [];
+  const ids = chosen.map((t) => t.id);
+  const sortable = section === 'songs' || section === 'favorites';
   return (
     <>
-      <div className="hero"><Cover src={art?.artwork} coverId={art?.coverId} seed={name} round={!isAlbum} eager /><div><h1>{name}</h1>{isAlbum && <p><a href={href('my-artist', list[0].artist)}>{groupAlbums(list)[0].artist}</a></p>}<p className="muted">{songs(list.length)} в моей музыке</p><PlayButtons tracks={list} context={name} /></div></div>
-      {albums.length > 0 && <section><h2>Альбомы</h2><div className="grid">{albums.map((a) => <LocalAlbum key={a.title} a={a} />)}</div></section>}
-      <TrackList tracks={list} context={name} numbered={isAlbum} />
-      {!isAlbum && remote && <section><h2>В каталоге</h2><div className="grid"><ArtistCard artist={{ id: remote.artistId!, source: remote.source, name, artwork: remote.artwork }} /></div></section>}
+      <div className="page-head"><h1>{current[1]}</h1>{shown.length > 0 && <button className="btn" onClick={() => setPicked(picked ? null : new Set())}>{picked ? 'Готово' : 'Выбрать'}</button>}</div>
+      {(shown.length > 0 || filter) && <div className="toolbar">
+        <input id="lib-filter" type="search" className="field" placeholder="Найти в этом разделе" aria-label="Найти в этом разделе" value={text} onChange={(e) => setText(e.target.value)} />
+        {sortable && <Chips<Sort> label="Сортировка" value={sort} onChange={(s) => { lastSort = s; setSort(s); }} items={[['date', 'По дате'], ['title', 'По названию'], ['artist', 'По исполнителю']]} />}
+      </div>}
+      {!shown.length ? (filter ? <Empty icon="search" title="Ничего не нашлось" /> : <Empty icon={current[2]} title={emptyTitle} text={emptyText}>{section === 'songs' || section === 'recent' ? <button className="btn primary" onClick={addMusic}>Добавить музыку</button> : <button className="btn" onClick={() => go('library', 'songs')}>Все нашиды</button>}</Empty>) : <>
+        {!picked && <PlayButtons tracks={shown} context={current[1]} />}
+        <TrackList tracks={shown} context={current[1]} picked={picked ?? undefined} onPick={picked ? toggle : undefined} />
+        <p className="muted pad">{songs(shown.length)}{section === 'songs' && !filter && `, ${bytes(catalog.size)}`}</p>
+      </>}
+      {picked && <div className="pickbar" role="toolbar" aria-label="Действия с выбранным">
+        <button onClick={() => setPicked(new Set(ids.length === shown.length ? [] : shown.map((t) => t.id)))}><b>{ids.length}</b><span>{ids.length === shown.length ? 'Снять' : 'Все'}</span></button>
+        <button disabled={!ids.length} onClick={() => openDialog({ kind: 'addTo', ids })}><Icon name="playlist" size={22} /><span>Плейлист</span></button>
+        <button disabled={!ids.length} onClick={() => openDialog({ kind: 'toAlbum', ids })}><Icon name="album" size={22} /><span>Альбом</span></button>
+        <button disabled={!ids.length} onClick={() => openDialog({ kind: 'cover', target: { kind: 'tracks', ids } })}><Icon name="image" size={22} /><span>Обложка</span></button>
+        <button disabled={!ids.length} onClick={() => askRemove(chosen, () => setPicked(null))}><Icon name="trash" size={22} /><span>Удалить</span></button>
+      </div>}
     </>
   );
 }

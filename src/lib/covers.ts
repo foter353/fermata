@@ -1,93 +1,89 @@
 import { useEffect, useState } from 'react';
 import { db } from '../db';
+import { digest, makeCover, type CoverBlobs } from './image';
 
-const urls = new Map<string, string>();
+export type CoverSize = 'thumb' | 'full';
+const STORE = { thumb: 'thumbs', full: 'covers' } as const;
+// Адреса blob: живут до закрытия приложения. Сами картинки остаются на диске, память занимают только видимые.
+const urls = { thumb: new Map<string, string>(), full: new Map<string, string>() };
 const loading = new Map<string, Promise<string | undefined>>();
 
-export function coverUrl(id: string): Promise<string | undefined> {
-  const hit = urls.get(id);
+export function coverUrl(id: string, size: CoverSize = 'full'): Promise<string | undefined> {
+  const hit = urls[size].get(id);
   if (hit) return Promise.resolve(hit);
-  let p = loading.get(id);
-  if (!p) {
-    p = db.then((d) => d.get('covers', id)).then((blob) => {
-      loading.delete(id);
+  const key = size + id;
+  let job = loading.get(key);
+  if (!job) {
+    job = (async () => {
+      const d = await db;
+      let blob = await d.get(STORE[size], id);
+      if (!blob && size === 'thumb') {
+        // Обложка сохранена старой версией: делаем миниатюру при первом показе.
+        const full = await d.get('covers', id);
+        if (full) {
+          blob = await makeCover(full).then((c) => c.thumb, () => full);
+          await d.put('thumbs', blob, id);
+        }
+      }
+      loading.delete(key);
       if (!blob) return undefined;
       const url = URL.createObjectURL(blob);
-      urls.set(id, url);
+      urls[size].set(id, url);
       return url;
-    });
-    loading.set(id, p);
+    })();
+    loading.set(key, job);
   }
-  return p;
+  return job;
 }
 
-export function useCover(id?: string) {
-  const [url, setUrl] = useState(id ? urls.get(id) : undefined);
+/** Адрес обложки. undefined — ещё читается, null — такой обложки нет. */
+export function useCover(id: string | undefined, size: CoverSize = 'full'): string | null | undefined {
+  const [state, set] = useState<{ id?: string; url?: string | null }>({});
+  const ready = id ? urls[size].get(id) : undefined;
   useEffect(() => {
+    if (!id || ready) return;
     let live = true;
-    setUrl(id ? urls.get(id) : undefined);
-    if (id) void coverUrl(id).then((u) => live && setUrl(u));
+    void coverUrl(id, size).then((url) => live && set({ id, url: url ?? null }));
     return () => { live = false; };
-  }, [id]);
-  return url;
+  }, [id, size, ready]);
+  return ready ?? (id && state.id === id ? state.url : undefined);
 }
 
-/** Уменьшает картинку до 640px: обложки по 5–10 МБ в тегах — частая причина разбухшего хранилища. */
-async function shrink(image: Blob, size: number): Promise<Blob> {
-  try {
-    const bmp = await createImageBitmap(image);
-    const side = Math.min(bmp.width, bmp.height);
-    const out = Math.min(side, size);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = out;
-    canvas.getContext('2d')!.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out);
-    bmp.close();
-    return await new Promise((ok) => canvas.toBlob((b) => ok(b ?? image), 'image/jpeg', 0.88));
-  } catch {
-    throw new Error('Не удалось прочитать изображение');
-  }
+export async function putCover(id: string, c: CoverBlobs) {
+  const d = await db;
+  await Promise.all([d.put('covers', c.full, id), d.put('thumbs', c.thumb, id)]);
 }
 
-const digest = async (blob: Blob) => {
-  const data = new Uint8Array(await blob.arrayBuffer());
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < data.length; i++) {
-    h1 = Math.imul(h1 ^ data[i], 2654435761);
-    h2 = Math.imul(h2 ^ data[i], 1597334677);
-  }
-  return `${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
-};
-
-/** Одинаковые обложки (весь альбом) хранятся один раз. */
-export async function saveCover(image: Blob, id?: string): Promise<string> {
-  const small = await shrink(image, 640);
-  const key = id ?? `c${await digest(small)}`;
-  await (await db).put('covers', small, key);
-  const old = urls.get(key);
-  if (old && id) {
-    URL.revokeObjectURL(old);
-    urls.delete(key);
-  }
-  return key;
-}
-
-/** Своя картинка для фона: без обрезки, до 1600px по длинной стороне. */
-export async function saveBackdrop(image: Blob, id: string) {
-  const bmp = await createImageBitmap(image).catch(() => { throw new Error('Не удалось прочитать изображение'); });
-  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bmp.width * k);
-  canvas.height = Math.round(bmp.height * k);
-  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  bmp.close();
-  const blob = await new Promise<Blob>((ok) => canvas.toBlob((b) => ok(b ?? image), 'image/jpeg', 0.82));
-  await dropCover(id);
-  await (await db).put('covers', blob, id);
+/** Сохраняет картинку как обложку и возвращает её id. */
+export async function saveCover(image: Blob): Promise<string> {
+  const c = await makeCover(image);
+  const id = digest(new Uint8Array(await c.full.arrayBuffer()));
+  await putCover(id, c);
+  return id;
 }
 
 export async function dropCover(id: string) {
-  await (await db).delete('covers', id);
-  const url = urls.get(id);
-  if (url) URL.revokeObjectURL(url);
-  urls.delete(id);
+  const d = await db;
+  await Promise.all([d.delete('covers', id), d.delete('thumbs', id)]);
+  for (const size of ['thumb', 'full'] as const) {
+    const url = urls[size].get(id);
+    if (url) URL.revokeObjectURL(url);
+    urls[size].delete(id);
+  }
+}
+
+/** Картинка под постоянным ключом: аватар или фон. Фон не обрезаем. */
+export async function saveNamed(id: string, image: Blob, max: number, crop: boolean) {
+  let blob: Blob;
+  if (crop) blob = (await makeCover(image)).full;
+  else {
+    const bmp = await createImageBitmap(image).catch(() => { throw new Error('Не удалось прочитать изображение'); });
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close();
+    blob = await new Promise((ok) => c.toBlob((b) => ok(b ?? image), 'image/jpeg', 0.82));
+  }
+  await dropCover(id);
+  await (await db).put('covers', blob, id);
 }

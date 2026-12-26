@@ -3,6 +3,11 @@ const P = {
   pause: 'M7 5.2h1.8a1 1 0 0 1 1 1v11.6a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V6.2a1 1 0 0 1 1-1zM15.2 5.2H17a1 1 0 0 1 1 1v11.6a1 1 0 0 1-1 1h-1.8a1 1 0 0 1-1-1V6.2a1 1 0 0 1 1-1z',
   next: 'M5.5 6.6v10.8a.8.8 0 0 0 1.25.66l7.9-5.4a.8.8 0 0 0 0-1.32l-7.9-5.4a.8.8 0 0 0-1.25.66zM18.8 5.8v12.4',
   prev: 'M18.5 6.6v10.8a.8.8 0 0 1-1.25.66l-7.9-5.4a.8.8 0 0 1 0-1.32l7.9-5.4a.8.8 0 0 1 1.25.66zM5.2 5.8v12.4',
+  crop: 'M7 3.5V17h13.5M3.5 7H17v13.5', rotate: 'M5 12a7 7 0 1 0 2.2-5.1M5 4.5V8h3.5', flip: 'M12 4v16M9 8l-5 8h5zM15 8l5 8h-5z', swap: 'M4.5 8.5h13m0 0-3.5-3.5M17.5 8.5 14 12M19.5 15.5h-13m0 0L10 12m-3.5 3.5L10 19',
+  palette: 'M12 4a8 8 0 1 0 0 16c1.2 0 1.7-.8 1.5-1.8-.3-1.5.5-2.4 2-2.4h2.2c1.5 0 2.3-1 2.3-2.6C20 7.9 16.4 4 12 4zM8 11.5h.01M10.5 8h.01M14.5 8.5h.01',
+  globe: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4.5 12h15M12 4c-5 5-5 11 0 16M12 4c5 5 5 11 0 16', archive: 'M4.5 5h15v4h-15zM6 9v10h12V9M10 13h4', shield: 'M12 4l7 2.5v5c0 4-2.8 7-7 8.5-4.2-1.5-7-4.5-7-8.5v-5z',
+  square: 'M5 5h14v14H5z', rounded: 'M9 5h6a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4z', circle: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', arch: 'M6 20V11.5C6 8.5 10 7.5 12 4c2 3.5 6 4.5 6 7.5V20z', frame: 'M5 5h14v14H5zM8 8h8v8H8z', shadow: 'M5 5h11v11H5zM8 19h11V8',
+  star: 'M12 4l1.9 3.4L17.7 6.3l-1.1 3.8L20 12l-3.4 1.9 1.1 3.8-3.8-1.1L12 20l-1.9-3.4-3.8 1.1 1.1-3.8L4 12l3.4-1.9-1.1-3.8 3.8 1.1z', textS: 'M8 17l4-10 4 10M9.3 14h5.4', auto: 'M6 18l6-14 6 14M8 13.5h8', bolt: 'M13 4 6 13.5h5L10.5 20 18 10.5h-5z',
   menu: 'M4.5 8.5h15M4.5 15.5h9', settings: 'M12 3.6 19.2 7.8v8.4L12 20.4l-7.2-4.2V7.8zM12 9.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z',
   sun: 'M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zM12 3.5v1.5M12 19v1.5M3.5 12H5M19 12h1.5M6 6l1 1M17 17l1 1M18 6l-1 1M7 17l-1 1',
   device: 'M5 5.5h14a1 1 0 0 1 1 1v8.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1zM9 19.5h6M12 16v3.5',
@@ -47,5 +52,5 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
 
 /** Знак: фермата, музыкальный символ «задержись». */
 export const Logo = ({ size = 32 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="rgb(255 255 255 / .1)" stroke="currentColor" strokeOpacity=".22" /><path d="M9.5 24a10.500 10.500 0 0 1 21 0" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /><circle cx="20" cy="23.500" r="2.700" fill="currentColor" /></svg>
+  <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="rgb(255 255 255 / .1)" stroke="currentColor" strokeOpacity=".22" /><path d="M9.5 24a10.5 10.5 0 0 1 21 0" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /><circle cx="20" cy="23.5" r="2.7" fill="currentColor" /></svg>
 );
