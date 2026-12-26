@@ -5,12 +5,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # Если в настройках Pages источником выбрана ветка, GitHub сам выкладывает исходники поверх приложения.
-  # Публикуем ещё раз после него, чтобы последней всегда была готовая сборка.
-  workflow_run:
-    workflows: ['pages build and deployment']
-    types: [completed]
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -34,5 +30,16 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+      # Если в настройках Pages источником выбрана ветка, GitHub сам выкладывает исходники поверх приложения.
+      # Дожидаемся его сборки, чтобы последней всегда была готовая версия.
+      - name: Дождаться встроенной сборки Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 60); do
+            left=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=dynamic" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+            [ "$left" = 0 ] && break
+            sleep 5
+          done
       - id: deploy
         uses: actions/deploy-pages@v5
