@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -26,7 +26,10 @@ const precache: Plugin = {
     const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html' && !/-(greek|vietnamese|latin-ext|cyrillic-ext|greek-ext)-|italic/.test(f));
     const main = files.find((f) => /^assets\/index-.*\.js$/.test(f));
     const sw = `${options.dir}/sw.js`;
-    const list = ['./', './boot.js', './covers/desert-night.webp', ...files.map((f) => `./${f}`)];
+    // Значки и миниатюры коллекции (около 0,6 МБ) нужны, чтобы оформление и обложки выбирались и без сети.
+    const icons = readdirSync('public/icons').filter((f) => f.endsWith('.svg')).map((f) => `./icons/${f}`);
+    const thumbs = readdirSync('public/covers/t').map((f) => `./covers/t/${f}`);
+    const list = ['./', './boot.js', './covers/desert-night.webp', ...icons, ...thumbs, ...files.map((f) => `./${f}`)];
     writeFileSync(sw, readFileSync(sw, 'utf8').replace('/*PRECACHE*/[]', JSON.stringify(list)).replace('__MAIN__', main ?? '').replace('__VERSION__', Date.now().toString(36)));
   },
 };
