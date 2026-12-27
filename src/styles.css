@@ -397,7 +397,7 @@ html[data-art='frame'] .art-box .cover { box-shadow: 0 0 0 5px var(--bg), 0 0 0 
 :root { --snow: 255 255 255; --fog: 206 216 232; }
 [data-style='glass'] { --snow: 236 241 255; --fog: 184 198 244; } [data-style='apple'], [data-style='black'] { --fog: 176 182 194; }
 [data-style='luxury'] { --snow: 255 244 218; --fog: 196 196 214; } [data-style='emerald'] { --snow: 238 255 247; --fog: 172 216 200; }
-[data-style='cloth'] { --snow: 250 246 236; --fog: 214 210 198; } [data-style='paper'] { --snow: 122 116 104; --fog: 176 168 150; }
+[data-style='cloth'] { --snow: 250 246 236; --fog: 214 210 198; } [data-style='paper'] { --snow: 146 162 186; --fog: 166 172 176; }
 [data-style='light'] { --snow: 132 152 186; --fog: 158 174 202; }
 .fx-snow { width: 100%; height: 100%; display: block; }
 .fx-fog { container-type: size; overflow: hidden; }
