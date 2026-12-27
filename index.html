@@ -1,18 +1,26 @@
 <!doctype html>
-<html lang="ru" data-style="alley" data-tone="dark">
+<html lang="ru" data-style="cloth" data-tone="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a0a0c" />
+    <meta name="theme-color" content="#262c24" />
     <meta name="description" content="Личный плеер для нашидов: вся музыка только ваша и хранится на вашем устройстве." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Фермата" />
     <title>Фермата — нашиды</title>
+    <style>
+      :where(html) { background: #262c24; color: #f1ead9; } :where(html[data-tone='light']) { background: #ebe6da; color: #1d1b17; }
+      .opening { position: fixed; left: calc(50% - 32px); top: 44vh; width: 64px; fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 1; animation: opening 1.1s .15s ease-in-out both; } .opening .dot { fill: currentColor; stroke: none; }
+      @keyframes opening { from { stroke-dashoffset: 1; opacity: 0; } }
+    </style>
     <script src="./boot.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Пока открывается библиотека, рисуется фермата: знак «задержись» -->
+      <svg class="opening" viewBox="0 0 24 15" aria-hidden="true"><path d="M2.5 13.5a9.5 9.5 0 0 1 19 0" pathLength="1" /><path class="dot" d="M12 8.600l2.700 2.700-2.700 2.700-2.700-2.700z" /></svg>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

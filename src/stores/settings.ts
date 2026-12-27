@@ -3,6 +3,8 @@ import type { DepthLevel } from '../effects/depth';
 import type { ArtId, FxId, ShapeId, SizeId, StyleId } from '../lib/theme';
 
 export interface Settings {
+  /** Номер визуального языка. Меньше двух — оформление выбрано до «Переплёта». */
+  look: number;
   name: string;
   style: StyleId;
   /** Основной цвет поверхностей. Пусто — как задумано в стиле. */
@@ -29,7 +31,7 @@ export interface Settings {
 
 const KEY = 'fermata.settings';
 export const defaults: Settings = {
-  name: '', style: 'alley', base: '', accent: '', shape: 'auto', art: 'plain', size: 'normal', background: 'style', effects: 'auto', icon: 'gold',
+  name: '', look: 2, style: 'cloth', base: '', accent: '', shape: 'auto', art: 'plain', size: 'normal', background: 'style', effects: 'auto', icon: 'gold',
   autoplay: true, rate: 1, volume: 1,
   snow: false, snowAmount: 0.6, snowSpeed: 0.4, snowSize: 0.4, snowDensity: 0.5,
   fog: false, fogAmount: 0.5, fogSpeed: 0.4, fogDensity: 0.5, fogBlur: 0.6,
@@ -47,12 +49,21 @@ export const sane = (raw: Record<string, unknown>): Settings =>
     return [k, x];
   })) as unknown as Settings;
 
+let before: Pick<Settings, 'style' | 'base' | 'accent' | 'shape'> | null = null;
+/** Оформление, которое было до обновления. Отдаётся один раз. */
+export const takeOldLook = () => { const b = before; before = null; return b; };
+
 const read = (): Settings => {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
     // Настройки прежней версии: светлая тема стала отдельным стилем, «аллея» — фоном текущего.
     if (!raw.style && raw.theme) raw.style = raw.theme === 'light' ? 'light' : 'alley';
     if (raw.background === 'alley') raw.background = 'style';
+    // Новый визуальный язык показываем один раз; прежний стиль остаётся в «Оформлении» и возвращается одной кнопкой.
+    if (raw.style && raw.look !== 2) {
+      before = { style: raw.style as StyleId, base: String(raw.base ?? ''), accent: String(raw.accent ?? ''), shape: (raw.shape ?? 'auto') as ShapeId };
+      Object.assign(raw, { look: 2, style: 'cloth', base: '', accent: '', shape: 'auto' });
+    }
     return sane(raw);
   } catch {
     return defaults;

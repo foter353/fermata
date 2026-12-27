@@ -1,3 +1,6 @@
+import '@fontsource-variable/alegreya';
+import '@fontsource-variable/alegreya/wght-italic.css';
+import '@fontsource-variable/commissioner';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/playfair-display';
 import { createRoot } from 'react-dom/client';
@@ -7,7 +10,7 @@ import { applyIcon } from './lib/icons';
 import { applyTheme } from './lib/theme';
 import { useLibrary } from './stores/library';
 import { usePlayer } from './stores/player';
-import { useSettings } from './stores/settings';
+import { takeOldLook, useSettings } from './stores/settings';
 import { toast } from './stores/ui';
 import './styles.css';
 
@@ -23,6 +26,9 @@ useLibrary.getState().boot().then(
   async () => {
     await usePlayer.getState().boot().catch(() => {}); // повреждённая очередь не повод не открыться
     root.render(<Guard><App /></Guard>);
+    const old = takeOldLook();
+    useSettings.getState().set({}); // запоминаем, что новое оформление уже показали
+    if (old) toast('Новое оформление «Переплёт»', { action: { label: 'Вернуть прежнее', run: () => useSettings.getState().set(old) } });
   },
   () => note('Хранилище недоступно', 'Браузер запретил сохранять данные. Обычно так бывает в приватном режиме. Откройте приложение в обычном окне.'),
 );

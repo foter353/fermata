@@ -5,7 +5,8 @@ import { href } from '../router';
 import { usePlayer } from '../stores/player';
 import type { Album, Playlist, Track } from '../types';
 import { useLibrary } from '../stores/library';
-import { Cover, Mosaic, TrackCover } from './Cover';
+import { Mosaic, Strip, TrackCover } from './Cover';
+import { Drawing } from './Drawing';
 import { Icon, type IconName } from './Icon';
 import { Bars, openMenu, useActive, warm } from './TrackRow';
 
@@ -40,17 +41,17 @@ export function Shelf({ title, note, more, children }: { title: string; note?: s
   );
 }
 
+/** Альбом — конверт с пластинкой. Когда он звучит, пластинка выезжает. */
 export function AlbumCard({ album }: { album: Album }) {
   const list = useCatalog().inAlbum(album.id);
-  return <a className="card" href={href('album', album.id)}><Mosaic coverId={album.coverId} tracks={list} seed={album.title} /><b>{album.title}</b><span>{album.artist || songs(list.length)}</span></a>;
+  const on = usePlayer((s) => s.playing && list.some((t) => t.id === s.queue[s.index]?.id));
+  return <a className={`card sleeve ${on ? 'on' : ''}`} href={href('album', album.id)}><span className="art"><i className="disc" /><Mosaic coverId={album.coverId} tracks={list} seed={album.title} size="full" /></span><b>{album.title}</b><span>{album.artist || songs(list.length)}</span></a>;
 }
-export const ArtistCard = ({ artist }: { artist: Artist }) => {
-  const face = artist.tracks.find((t) => t.coverId);
-  return <a className="card artist" href={href('artist', artist.name)}><Cover coverId={face?.coverId} seed={artist.name} round /><b>{artist.name}</b><span>{songs(artist.tracks.length)}</span></a>;
-};
-export function PlaylistCard({ playlist }: { playlist: Playlist }) {
+/** Имена исполнителей одним абзацем, как посвящение на развороте. */
+export const Names = ({ artists }: { artists: Artist[] }) => <p className="names-run">{artists.map((a, i) => <span key={a.name}><a href={href('artist', a.name)}>{a.name}</a><span className="tail"><sup>{a.tracks.length}</sup>{i < artists.length - 1 && <i aria-hidden="true" />}</span>{' '}</span>)}</p>;
+export function PlaylistStrip({ playlist }: { playlist: Playlist }) {
   const tracks = useLibrary((s) => s.tracks);
-  return <a className="card" href={href('playlist', playlist.id)}><Mosaic coverId={playlist.coverId} tracks={playlist.trackIds.slice(0, 40).flatMap((id) => tracks[id] ?? [])} seed={playlist.name} /><b>{playlist.name}</b><span>{songs(playlist.trackIds.length)}</span></a>;
+  return <a className="strip" href={href('playlist', playlist.id)}><Strip coverId={playlist.coverId} tracks={playlist.trackIds.slice(0, 40).flatMap((id) => tracks[id] ?? [])} seed={playlist.name} /><b>{playlist.name}</b><span>{songs(playlist.trackIds.length)}</span></a>;
 }
 export function TrackCard({ track, onPlay }: { track: Track; onPlay: () => void }) {
   const [active, playing] = useActive(track.id);
@@ -66,14 +67,21 @@ export const TrackShelf = ({ title, note, tracks, more }: { title: string; note?
 );
 
 export const Empty = ({ icon, title, text, children }: { icon: IconName; title: string; text?: ReactNode; children?: ReactNode }) => (
-  <div className="empty"><Icon name={icon} size={44} /><h3>{title}</h3>{text && <p>{text}</p>}{children && <div className="btns">{children}</div>}</div>
+  <div className="empty"><Drawing icon={icon} /><h3>{title}</h3>{text && <p>{text}</p>}{children && <div className="btns">{children}</div>}</div>
 );
-export const PlayButtons = ({ tracks, context }: { tracks: Track[]; context: string }) => (
-  <div className="btns">
-    <button className="btn primary" disabled={!tracks.length} onPointerDown={() => tracks[0] && warm(tracks[0].id)} onClick={() => usePlayer.getState().play(ids(tracks), 0, context)}><Icon name="play" size={18} />Слушать</button>
-    <button className="btn" disabled={!tracks.length} onClick={() => usePlayer.getState().playShuffled(ids(tracks), context)}><Icon name="shuffle" size={18} />Вперемешку</button>
-  </div>
-);
+/** Главная кнопка приложения: восьмиконечная звезда. При запуске она поворачивается на полшага. */
+export const Star = ({ on, size = 26 }: { on: boolean; size?: number }) => <span className={`star ${on ? 'on' : ''}`}><Icon name={on ? 'pause' : 'play'} size={size} /></span>;
+
+export function PlayButtons({ tracks, context }: { tracks: Track[]; context: string }) {
+  const mine = usePlayer((s) => s.context === context && tracks.some((t) => t.id === s.queue[s.index]?.id));
+  const on = usePlayer((s) => s.playing) && mine;
+  return (
+    <div className="btns play-btns">
+      <button className="play-all" disabled={!tracks.length} onPointerDown={() => tracks[0] && warm(tracks[0].id)} onClick={() => (mine ? usePlayer.getState().toggle() : usePlayer.getState().play(ids(tracks), 0, context))}><Star on={on} />{on ? 'Пауза' : 'Слушать'}</button>
+      <button className="btn" disabled={!tracks.length} onClick={() => usePlayer.getState().playShuffled(ids(tracks), context)}><Icon name="shuffle" size={18} />Вперемешку</button>
+    </div>
+  );
+}
 export const Chips = <T extends string>({ items, value, onChange, label }: { items: [T, string][]; value: T; onChange: (v: T) => void; label: string }) => (
   <div className="chips" role="group" aria-label={label}>{items.map(([v, name]) => <button key={v} aria-pressed={v === value} onClick={() => onChange(v)}>{name}</button>)}</div>
 );

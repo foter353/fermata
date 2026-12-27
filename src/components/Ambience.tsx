@@ -30,11 +30,6 @@ export function BlurCover({ src }: { src?: string }) {
   return <>{layers.map((s) => <Blur key={s} src={s} />)}</>;
 }
 
-/** Свечение за обложкой в плеере: мягкие края растворяются в фоне. */
-export function Halo({ src }: { src: string }) {
-  return <canvas ref={useSoft(src, { blur: 0.085, pad: 0.2, saturate: 1.1 })} />;
-}
-
 /** Картинка текущего нашида: для размытого фона хватает миниатюры. */
 export function useArt(size: 'thumb' | 'full' = 'thumb'): string | undefined {
   const track = useCurrent();
@@ -58,6 +53,12 @@ export function Ambience() {
     else void tintOf(art).then((c) => { if (live) c ? root.setProperty('--tone', c) : root.removeProperty('--tone'); });
     return () => { live = false; };
   }, [art]);
+  // Полоса состояния телефона — того же цвета, что ткань.
+  useEffect(() => {
+    if (style !== 'cloth') return;
+    const id = setTimeout(() => document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).backgroundColor), 1800);
+    return () => clearTimeout(id);
+  }, [art, style]);
   const wide = useMemo(() => matchMedia('(min-aspect-ratio: 1/1)'), []);
   const landscape = useSyncExternalStore((f) => (wide.addEventListener('change', f), () => wide.removeEventListener('change', f)), () => wide.matches);
   const pattern = kind === 'style' ? patternOf(style) : undefined;

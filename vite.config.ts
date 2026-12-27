@@ -23,7 +23,7 @@ const precache: Plugin = {
   apply: 'build',
   writeBundle(options, bundle) {
     // Шрифты других письменностей браузер попросит сам, если они понадобятся.
-    const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html' && !/-(greek|vietnamese|latin-ext|cyrillic-ext|greek-ext)-|italic/.test(f));
+    const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html' && !/-(greek|vietnamese|latin-ext|cyrillic-ext|greek-ext)-|(playfair|commissioner|inter).*italic/.test(f));
     const main = files.find((f) => /^assets\/index-.*\.js$/.test(f));
     const sw = `${options.dir}/sw.js`;
     // Значки и миниатюры коллекции (около 0,6 МБ) нужны, чтобы оформление и обложки выбирались и без сети.

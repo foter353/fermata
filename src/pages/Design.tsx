@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon';
 import { saveNamed } from '../lib/covers';
 import { ICONS, iconUrl } from '../lib/icons';
 import { ornamentUrl } from '../lib/ornament';
-import { ACCENTS, BASES, patternOf, STYLES } from '../lib/theme';
+import { ACCENTS, BASES, patternOf, STYLES, type StyleId } from '../lib/theme';
 import { openDialog, toast } from '../stores/ui';
 import { useSettings, type Settings } from '../stores/settings';
 
@@ -20,6 +20,8 @@ function Swatches({ label, value, list, onChange, extra }: { label: string; valu
   );
 }
 
+/** Шрифт названий, если он свой. */
+const FACE: Partial<Record<StyleId, string>> = { cloth: 'Alegreya Variable', paper: 'Alegreya Variable', luxury: 'Playfair Display Variable' };
 const PLAIN: Partial<Settings> = { base: '', accent: '', shape: 'auto', art: 'plain', size: 'normal', background: 'style' };
 
 export function Design() {
@@ -41,8 +43,7 @@ export function Design() {
           <button key={x.id} aria-pressed={s.style === x.id} onClick={() => s.set({ style: x.id, base: '', accent: '' })}>
             <span className="mock" style={{ background: x.bg, color: x.ink }} aria-hidden="true">
               {patternOf(x.id) && <i className="mock-pattern" style={{ backgroundImage: patternOf(x.id) }} />}
-              <i style={{ background: x.panel }}><img src={ornamentUrl(`ornament-${i * 7 + 3}`)} alt="" /></i><i style={{ background: x.panel }}><img src={ornamentUrl(`ornament-${i * 21 + 5}`)} alt="" /></i>
-              <u style={{ background: x.panel }}><s style={{ background: x.accent }} /></u>
+              <img src={ornamentUrl(`ornament-${i * 7 + 3}`)} alt="" /><em style={{ fontFamily: FACE[x.id] ?? 'inherit', fontWeight: FACE[x.id] ? 500 : 700 }}>Нашид</em><u style={{ background: x.accent }} /><s style={{ background: x.accent }} />
             </span>
             <b>{x.name}</b><span>{x.note}</span>
           </button>

@@ -74,6 +74,8 @@ export function fogField(layer: Layer, p: FogParams): Uint8ClampedArray {
 /** Один слой: маленькая картинка, растянутая на два экрана. Движение делает видеокарта, на JavaScript оно не влияет. */
 export class FogLayer {
   private anim: Animation;
+  /** Медленное «дыхание» слоя: туман плывёт неровно, приподнимается, редеет и снова сгущается. */
+  private breath: Animation | null;
   constructor(private canvas: HTMLCanvasElement, private layer: Layer) {
     canvas.width = W * 2; // рисунок повторён дважды, сдвиг ровно на половину возвращает к началу
     canvas.height = H;
@@ -81,6 +83,14 @@ export class FogLayer {
     this.anim = canvas.animate(layer.back ? path.reverse() : path, { duration: layer.time * 1000, iterations: Infinity });
     this.anim.currentTime = layer.seed * 9000;
     this.anim.pause();
+    const s = layer.seed;
+    this.breath = canvas.parentElement?.animate([
+      { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1, easing: 'cubic-bezier(.45, 0, .4, 1)' },
+      { transform: `translate3d(${s % 2 ? -5 : 6}%, ${-2 - s}%, 0) scale(1.09)`, opacity: 0.62, offset: 0.3 + s * 0.05, easing: 'cubic-bezier(.3, 0, .6, 1)' },
+      { transform: `translate3d(${s % 2 ? 4 : -3}%, ${1.5 + s * 0.6}%, 0) scale(1.03)`, opacity: 0.94, offset: 0.68 + s * 0.04, easing: 'cubic-bezier(.5, 0, .5, 1)' },
+      { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+    ], { duration: (37 + s * 11) * 1000, iterations: Infinity }) ?? null;
+    this.breath?.pause();
   }
   draw(p: FogParams, color: string) {
     const [r, g, b] = color.split(' ').map(Number);
@@ -96,15 +106,17 @@ export class FogLayer {
     c.putImageData(img, 0, 0);
     c.putImageData(img, W, 0);
     // Скорость меняем на ходу: слой не перескакивает.
-    this.anim.updatePlaybackRate(mix(0.25, 3.4, p.speed ** 1.5));
+    const rate = mix(0.25, 3.4, p.speed ** 1.5);
+    this.anim.updatePlaybackRate(rate);
+    this.breath?.updatePlaybackRate(Math.sqrt(rate));
   }
   run(on: boolean) {
-    if (on) this.anim.play();
-    else this.anim.pause();
+    for (const a of [this.anim, this.breath]) if (on) a?.play(); else a?.pause();
   }
   get playing() { return this.anim.playState === 'running'; }
   destroy() {
     this.anim.cancel();
+    this.breath?.cancel();
     this.canvas.width = this.canvas.height = 0;
   }
 }

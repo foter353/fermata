@@ -8,7 +8,8 @@ import { TrackCover } from './Cover';
 import { Icon } from './Icon';
 import { VirtualList } from './VirtualList';
 
-export const Bars = ({ paused }: { paused?: boolean }) => <span className={`bars ${paused ? 'paused' : ''}`} aria-hidden="true"><i /><i /><i /></span>;
+/** Знак «звучит сейчас»: фермата, нотный знак «задержись». Пока играет музыка, она дышит. */
+export const Bars = ({ paused }: { paused?: boolean }) => <svg className={`bars ${paused ? 'paused' : ''}`} viewBox="0 0 24 15" aria-hidden="true"><path d="M2.500 13.500a9.500 9.500 0 0 1 19 0" pathLength={1} /><path className="dot" d="M12 8.600l2.700 2.700-2.700 2.700-2.700-2.700z" /></svg>;
 
 /** Палец только коснулся строки — файл уже готовится, и к моменту отпускания звук стартует без паузы. */
 export const warm = (id: string) => void prepare(id).catch(() => {});
@@ -71,8 +72,8 @@ export function usePlayFrom(tracks: Track[], context: string) {
   }, []);
 }
 
-export function TrackList({ tracks, context, numbered, picked, onPick, limit }: { tracks: Track[]; context: string; numbered?: boolean; picked?: Set<string>; onPick?: (id: string) => void; limit?: number }) {
-  const play = usePlayFrom(tracks, context);
+export function TrackList({ tracks, all, context, numbered, picked, onPick, limit }: { tracks: Track[]; /** Что поставить в очередь, если показана только часть списка. */ all?: Track[]; context: string; numbered?: boolean; picked?: Set<string>; onPick?: (id: string) => void; limit?: number }) {
+  const play = usePlayFrom(all ?? tracks, context);
   const row = (t: Track, i: number) => <TrackRow track={t} number={numbered ? i + 1 : undefined} picked={picked?.has(t.id)} onPick={onPick} onPlay={play} />;
   const list = limit ? tracks.slice(0, limit) : tracks;
   if (list.length < 60) return <div className="rows" role="list">{list.map((t, i) => <div role="listitem" key={t.id}>{row(t, i)}</div>)}</div>;

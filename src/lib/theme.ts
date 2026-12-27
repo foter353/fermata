@@ -1,7 +1,7 @@
 import type { Settings } from '../stores/settings';
 import { lattice, rosette, star } from './ornament';
 
-export type StyleId = 'alley' | 'glass' | 'apple' | 'luxury' | 'black' | 'emerald' | 'light';
+export type StyleId = 'cloth' | 'paper' | 'alley' | 'glass' | 'apple' | 'luxury' | 'black' | 'emerald' | 'light';
 export type ShapeId = 'auto' | 'sharp' | 'soft' | 'round' | 'arch';
 export type ArtId = 'plain' | 'shadow' | 'frame' | 'disc';
 export type SizeId = 'small' | 'normal' | 'large';
@@ -11,6 +11,8 @@ export interface Style { id: StyleId; name: string; note: string; tone: 'dark' |
 
 /** Сами цвета стилей описаны в styles.css, блоки [data-style]. Здесь — то, что нужно коду. */
 export const STYLES: Style[] = [
+  { id: 'cloth', name: 'Переплёт', note: 'Ткань в цвет обложки и книжный шрифт', tone: 'dark', bg: '#262c24', panel: '#3a4237', ink: '#f1ead9', accent: '#f1ead9' },
+  { id: 'paper', name: 'Бумага', note: 'Светлая страница и чернила', tone: 'light', bg: '#ebe6da', panel: '#ddd6c6', ink: '#1d1b17', accent: '#1d1b17' },
   { id: 'alley', name: 'Зимняя аллея', note: 'Стекло над ночным парком', tone: 'dark', bg: '#1b1b1f', panel: '#3b3b41', ink: '#ffffff', accent: '#ffffff' },
   { id: 'glass', name: 'Dark Glass', note: 'Прозрачные панели и цвет обложки', tone: 'dark', bg: '#121626', panel: '#2d3350', ink: '#f3f5ff', accent: '#b9ccff' },
   { id: 'apple', name: 'Minimal Apple', note: 'Чистые плоскости, ничего лишнего', tone: 'dark', bg: '#000000', panel: '#1c1c1e', ink: '#ffffff', accent: '#ff375f' },

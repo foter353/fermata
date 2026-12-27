@@ -129,6 +129,7 @@ export const usePlayer = create<Player>((set, get) => {
     resume = null;
     audio.pause();
     useScrub.setState({ at: null });
+    document.documentElement.dataset.turn = index < get().index ? 'back' : 'on'; // куда перелистывать обложку
     set({ index, playing: autoplay });
     useProgress.setState({ position: at, duration: track.duration });
     updateMediaSession(track);

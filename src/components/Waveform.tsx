@@ -5,13 +5,13 @@ import { useSettings } from '../stores/settings';
 import { audioTime, useScrub } from '../stores/player';
 import type { Wave } from '../types';
 
-interface Props { /** Плеер открыт. В закрытом ничего не рисуем. */ open: boolean; wave: Wave | null; position: number; duration: number; playing: boolean; /** Сила удара 0…1 на каждом кадре. */ onBeat: (v: number) => void }
+interface Props { /** Плеер открыт. В закрытом ничего не рисуем. */ open: boolean; wave: Wave | null; position: number; duration: number; playing: boolean }
 
 /** Полоса воспроизведения как рисунок самого звука. Столбики у «иглы» подпрыгивают вместе с басом. */
-export function Waveform({ open, wave, position, duration, playing, onBeat }: Props) {
+export function Waveform({ open, wave, position, duration, playing }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ position, onBeat });
-  useLayoutEffect(() => { live.current = { position, onBeat }; });
+  const live = useRef({ position });
+  useLayoutEffect(() => { live.current = { position }; });
   const scrub = useScrub((s) => s.at);
   const reduced = useStill();
   const still = useSettings(lightFx) || reduced;
@@ -52,8 +52,7 @@ export function Waveform({ open, wave, position, duration, playing, onBeat }: Pr
       const target = wave && playing ? (wave.beat[Math.floor(audioTime() * 30)] ?? 0) / 255 : 0;
       level += (target - level) * (target > level ? 0.45 : 0.12);
       bars.size += ((wave ? 1 : 0) - bars.size) * 0.12;
-      live.current.onBeat(level);
-      const step = 5.5;
+      const step = 4.5;
       const n = Math.floor(w / step);
       const head = duration ? (now / duration) * n : 0;
       for (let i = 0; i < n; i++) {
@@ -62,7 +61,7 @@ export function Waveform({ open, wave, position, duration, playing, onBeat }: Pr
         const size = Math.min(h, 3 + bars.size * peak * (h - 12) * (0.86 + near * level * 0.5) + bars.size * near * level * 7 + (finger !== null ? near * 6 : 0));
         g.fillStyle = i <= head ? done : rest;
         g.beginPath();
-        g.roundRect(i * step + 1, (h - size) / 2, 2.8, size, 1.4);
+        g.rect(i * step + 1, (h - size) / 2, 1.8, size);
         g.fill();
       }
       if ((playing && !still) || (wave && bars.size < 0.98)) raf = requestAnimationFrame(draw);

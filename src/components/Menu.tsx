@@ -36,7 +36,7 @@ export function Tabs() {
     <nav className="tabs" aria-label="Разделы">
       <i className="glow" data-off={active < 0} style={{ '--i': Math.max(0, slot) } as React.CSSProperties} />
       {TABS.slice(0, 2).map((t, i) => link(t, i === active, 23))}
-      <button className="add" aria-label="Добавить музыку" onClick={() => openDialog({ kind: 'import' })}><Icon name="plus" size={26} /></button>
+      <button className="add" aria-label="Добавить музыку" onClick={() => openDialog({ kind: 'import' })}><Icon name="plus" size={22} /></button>
       {TABS.slice(2).map((t, i) => link(t, i + 2 === active, 23))}
     </nav>
   );

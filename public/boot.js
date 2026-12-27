@@ -3,9 +3,9 @@
   var icon = 'gold';
   try {
     var s = JSON.parse(localStorage.getItem('fermata.settings') || '{}');
-    var style = s.style || (s.theme === 'light' ? 'light' : 'alley');
+    var style = (s.look === 2 && s.style) || 'cloth'; // до второй версии оформления показываем новое
     document.documentElement.dataset.style = style;
-    document.documentElement.dataset.tone = style === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.tone = style === 'light' || style === 'paper' ? 'light' : 'dark';
     if (/^[a-z]+$/.test(s.icon || '')) icon = s.icon;
   } catch (e) { /* первый запуск */ }
   [['icon', '.svg'], ['apple-touch-icon', '-180.png'], ['manifest', '.webmanifest']].forEach(function (x) {

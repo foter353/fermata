@@ -13,8 +13,8 @@ const PLANES: [selector: string, power: number][] = [
   ['.amb-scene, .amb-pattern, .amb .blur-cover, .full-bg .blur-cover', 1],
   ['.amb-light', -1.6],
   ['[data-fog]', 0.55],
-  ['.page .scroller, .page .banners, .page .wave-covers, .page .hero-cover, .page .welcome > img', -0.24],
-  ['.dock > .mini, .dock > .tabs, .topbar', FRONT],
+  ['.lead-art .cover, .fresh .cover, .uneven .scroller, .small-shelf .scroller, .strip-art, .fan, .starred, .hero-cover, .welcome-window img', -0.24],
+  ['.dock > .mini, .dock > .tabs', FRONT],
 ];
 
 let level: DepthLevel | null = null;

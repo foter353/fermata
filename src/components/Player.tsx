@@ -9,7 +9,8 @@ import { canSetVolume, useCurrent, usePlayer, useProgress, useScrub } from '../s
 import { useSettings } from '../stores/settings';
 import { openDialog, useUi } from '../stores/ui';
 import type { Track } from '../types';
-import { BlurCover, Halo, useArt } from './Ambience';
+import { BlurCover, useArt } from './Ambience';
+import { Star } from './bits';
 import { TrackCover } from './Cover';
 import { Icon } from './Icon';
 import { Scrubber, Slider } from './Scrubber';
@@ -24,14 +25,14 @@ const useClock = () => {
   return { now: at ?? position, duration };
 };
 
-function Seek({ track, open, onBeat }: { track: Track; open: boolean; onBeat: (v: number) => void }) {
+function Seek({ track, open }: { track: Track; open: boolean }) {
   const { now, duration } = useClock();
   const playing = usePlayer((s) => s.playing);
   const wave = useWave(track, open);
   return (
     <div className="seek">
       <span>{time(now)}</span>
-      <Scrubber className="big"><Waveform open={open} wave={wave} position={now} duration={duration} playing={open && playing} onBeat={onBeat} /></Scrubber>
+      <Scrubber className="big"><Waveform open={open} wave={wave} position={now} duration={duration} playing={open && playing} /></Scrubber>
       <span>{time(duration)}</span>
     </div>
   );
@@ -50,9 +51,9 @@ export function Volume() {
   );
 }
 
-export function PlayPause({ size = 24, className = 'icon-btn' }: { size?: number; className?: string }) {
+export function PlayPause({ size = 24, className = 'icon-btn', star }: { size?: number; className?: string; star?: boolean }) {
   const playing = usePlayer((s) => s.playing);
-  return <button className={className} aria-label={playing ? 'Пауза' : 'Слушать'} onClick={(e) => { e.stopPropagation(); usePlayer.getState().toggle(); }}><Icon name={playing ? 'pause' : 'play'} size={size} /></button>;
+  return <button className={className} aria-label={playing ? 'Пауза' : 'Слушать'} onClick={(e) => { e.stopPropagation(); usePlayer.getState().toggle(); }}>{star ? <Star on={playing} size={size} /> : <Icon name={playing ? 'pause' : 'play'} size={size} />}</button>;
 }
 
 const ShuffleBtn = () => { const on = usePlayer((s) => Boolean(s.original)); return <button className={`icon-btn mode ${on ? 'on' : ''}`} aria-pressed={on} aria-label="Перемешивание" title="Перемешивание" onClick={() => usePlayer.getState().toggleShuffle()}><Icon name="shuffle" /></button>; };
@@ -120,6 +121,27 @@ function Queue() {
   );
 }
 
+/** Обложка перелистывается: новая открывается поверх прежней с той стороны, куда идёт очередь. */
+function Turning({ track }: { track: Track }) {
+  const [pages, set] = useState([track]);
+  if (pages.at(-1)!.id !== track.id) set([pages.at(-1)!, track]);
+  else if (pages.at(-1) !== track) set([...pages.slice(0, -1), track]);
+  const count = pages.length;
+  useEffect(() => {
+    if (count < 2) return;
+    const id = setTimeout(() => set((p) => p.slice(-1)), 700);
+    return () => clearTimeout(id);
+  }, [count, track.id]);
+  return <>{pages.map((t, i) => <TrackCover key={t.id} track={t} size="full" className={count > 1 ? (i ? 'page-in' : 'page-out') : ''} />)}</>;
+}
+
+/** Кнопка очереди заодно подсказывает, что прозвучит дальше. */
+function NextUp() {
+  const id = usePlayer((s) => s.queue[s.index + 1]?.id);
+  const title = useLibrary((s) => (id ? s.tracks[id]?.title : undefined));
+  return title ? <span className="clip">Далее <b>{title}</b></span> : <span>Очередь</span>;
+}
+
 export function FullPlayer() {
   const open = useUi((s) => s.playerOpen);
   const track = useCurrent();
@@ -130,7 +152,6 @@ export function FullPlayer() {
   const [dy, setDy] = useState(0);
   const [mounted, setMounted] = useState(false);
   const art = useArt();
-  const halo = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const close = () => useUi.getState().setPlayer(false);
   useBack(open, close);
@@ -186,25 +207,23 @@ export function FullPlayer() {
         <div className="deck">
           <div className={`big-art ${playing ? 'playing' : ''}`}>
             <div className="art-box">
-              <div className="halo" ref={halo}>{art && <Halo key={art} src={art} />}</div>
-              <div className="art-tilt"><TrackCover key={track.id} track={track} size="full" /></div>
-              <span className="corner left"><FavButton id={track.id} size={22} /></span>
+              <div className="art-tilt"><Turning track={track} /></div>
               <span className="corner right"><button className="icon-btn" aria-label="Сменить обложку" title="Сменить обложку" onClick={() => openDialog({ kind: 'cover', target: { kind: 'tracks', ids: [track.id] } })}><Icon name="image" size={21} /></button></span>
             </div>
           </div>
-          <div className="title-line" key={`t${track.id}`}><h2>{track.title}</h2><button onClick={() => jump('artist', track.artist)}>{track.artist}</button></div>
-          <Seek track={track} open={open} onBeat={(v) => { if (halo.current) halo.current.style.transform = `scale(${1 + v * 0.09})`; }} />
+          <div className="title-line"><div key={track.id}><h2>{track.title}</h2><button onClick={() => jump('artist', track.artist)}>{track.artist}</button></div><FavButton id={track.id} size={26} /></div>
+          <Seek track={track} open={open} />
           <div className="transport">
             <RepeatBtn />
-            <button className="icon-btn" aria-label="Предыдущий нашид" onClick={prev}><Icon name="prev" size={34} /></button>
-            <PlayPause size={48} className="icon-btn main" />
-            <button className="icon-btn" aria-label="Следующий нашид" onClick={next}><Icon name="next" size={34} /></button>
+            <button className="icon-btn" aria-label="Предыдущий нашид" onClick={prev}><Icon name="prev" size={30} /></button>
+            <PlayPause size={34} className="icon-btn main" star />
+            <button className="icon-btn" aria-label="Следующий нашид" onClick={next}><Icon name="next" size={30} /></button>
             <ShuffleBtn />
           </div>
           <Volume />
           <div className="tools">
             <button className={`tool ${sleepAt ? 'on' : ''}`} onClick={cycleSleep} aria-label={`Таймер сна ${sleepLabel || 'выключен'}`}><Icon name="moon" size={20} /><span>{sleepLabel || 'Таймер сна'}</span></button>
-            <button className={`tool queue-btn ${queueOpen ? 'on' : ''}`} aria-expanded={queueOpen} onClick={() => setQueueOpen(!queueOpen)}><Icon name="queue" size={20} /><span>Очередь</span></button>
+            <button className={`tool queue-btn ${queueOpen ? 'on' : ''}`} aria-label="Очередь" aria-expanded={queueOpen} onClick={() => setQueueOpen(!queueOpen)}><Icon name="queue" size={20} /><NextUp /></button>
           </div>
         </div>
         <div className="side">

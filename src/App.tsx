@@ -35,14 +35,16 @@ function Page({ route, query }: { route: Route; query: string }) {
 
 function TopBar({ route, query, setQuery }: { route: Route; query: string; setQuery: (q: string) => void }) {
   const deep = !ROOTS.includes(route.name) || Boolean(route.id);
+  const asking = route.name === 'search';
   const onSearch = () => { if (route.name !== 'search') go('search'); };
   return (
-    <div className="topbar">
-      {deep ? <button className="icon-btn glass" aria-label="Назад" onClick={back}><Icon name="back" /></button>
-        : <button className="icon-btn glass menu-btn" aria-label="Меню" onClick={() => useUi.getState().setMenu(true)}><Icon name="menu" /></button>}
-      <form className="searchbox glass" role="search" onSubmit={(e) => { e.preventDefault(); onSearch(); (document.activeElement as HTMLElement)?.blur(); }}>
+    <div className={`topbar ${asking ? 'asking' : ''}`}>
+      {deep ? <button className="icon-btn" aria-label="Назад" onClick={back}><Icon name="back" /></button>
+        : <button className="icon-btn menu-btn" aria-label="Меню" onClick={() => useUi.getState().setMenu(true)}><Icon name="menu" /></button>}
+      {!deep && !asking && <a className="wordmark" href="#/" aria-label="Фермата, на главную">Фермата</a>}
+      <form className="searchbox" role="search" onSubmit={(e) => { e.preventDefault(); onSearch(); (document.activeElement as HTMLElement)?.blur(); }}>
         <Icon name="search" size={20} />
-        <input id="search" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="Найти в моей музыке" aria-label="Поиск в моей музыке" value={query} onFocus={onSearch} onChange={(e) => { onSearch(); setQuery(e.target.value); }} />
+        <input id="search" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} placeholder={asking ? 'Что найти?' : 'Найти'} aria-label="Поиск в моей музыке" value={query} onFocus={onSearch} onChange={(e) => { onSearch(); setQuery(e.target.value); }} />
         {query && <button type="button" className="icon-btn dim" aria-label="Очистить поиск" onClick={() => { setQuery(''); document.getElementById('search')?.focus(); }}><Icon name="close" size={18} /></button>}
       </form>
       <button className="btn add-wide" onClick={() => openDialog({ kind: 'import' })}><Icon name="plus" size={18} />Добавить музыку</button>

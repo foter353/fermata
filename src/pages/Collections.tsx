@@ -1,12 +1,13 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AlbumCard, Empty, PlayButtons } from '../components/bits';
-import { Cover, Mosaic } from '../components/Cover';
+import { Cover, Mosaic, Strip } from '../components/Cover';
 import { openCover } from '../components/CoverPicker';
 import { askRemove } from '../components/Dialogs';
 import { Icon } from '../components/Icon';
 import { Sortable } from '../components/Sortable';
 import { TrackList, TrackRow, usePlayFrom } from '../components/TrackRow';
 import { useCatalog } from '../lib/catalog';
+import { land } from '../lib/fly';
 import { songs, span } from '../lib/text';
 import { go } from '../router';
 import { useLibrary } from '../stores/library';
@@ -15,11 +16,14 @@ import type { Track } from '../types';
 
 const length = (l: Track[]) => span(l.reduce((n, t) => n + t.duration, 0));
 
-function Hero({ art, target, title, sub, tracks, children }: { art: ReactNode; target?: CoverTarget; title: string; sub?: ReactNode; tracks: Track[]; children?: ReactNode }) {
+/** Шапка набора. У альбома, плейлиста и исполнителя она разная: конверт, лента обложек и портрет в арке. */
+function Hero({ kind, art, target, title, sub, tracks, children }: { kind: 'album' | 'list' | 'voice'; art: ReactNode; target?: CoverTarget; title: string; sub?: ReactNode; tracks: Track[]; children?: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => land(root.current!.firstElementChild as HTMLElement), []);
   return (
-    <div className="hero">
+    <div className={`hero ${kind}`} ref={root}>
       {target ? <button className="hero-cover" aria-label="Сменить обложку" title="Сменить обложку" onClick={() => openCover(target)}>{art}<span><Icon name="image" size={21} /></span></button> : art}
-      <div><h1>{title}</h1>{sub && <p>{sub}</p>}<p className="muted">{tracks.length ? `${songs(tracks.length)} · ${length(tracks)}` : 'Пока пусто'}</p><PlayButtons tracks={tracks} context={title} />{children && <div className="btns">{children}</div>}</div>
+      <div><h1>{title}</h1>{sub && <p>{sub}</p>}<p className="facts">{tracks.length ? <><span>{songs(tracks.length)}</span><span>{length(tracks)}</span></> : 'Пока пусто'}</p><PlayButtons tracks={tracks} context={title} />{children && <div className="btns quiet">{children}</div>}</div>
     </div>
   );
 }
@@ -40,10 +44,10 @@ export function AlbumPage({ id }: { id: string }) {
   const add = () => openDialog({ kind: 'pick', title: 'Добавить в альбом', skip: tracks.map((t) => t.id), run: (ids) => void lib.addToAlbum(id, ids) });
   return (
     <>
-      <Hero art={<Mosaic coverId={album.coverId} tracks={tracks} seed={album.title} size="full" />} target={{ kind: 'album', id }} title={album.title} sub={album.artist && <a href={`#/artist/${encodeURIComponent(album.artist)}`}>{album.artist}</a>} tracks={tracks}>
-        <button className="btn" onClick={add}><Icon name="plus" size={18} />Нашиды</button>
-        <button className="btn" onClick={() => openDialog({ kind: 'album', id })}><Icon name="edit" size={18} />Изменить</button>
-        <button className="btn" onClick={() => openDialog({ kind: 'confirm', title: `Удалить альбом «${album.title}»?`, text: 'Сами нашиды останутся в библиотеке.', ok: 'Удалить', run: () => { go('library', 'albums'); void lib.deleteAlbum(id); } })}><Icon name="trash" size={18} />Удалить</button>
+      <Hero kind="album" art={<Mosaic coverId={album.coverId} tracks={tracks} seed={album.title} size="full" />} target={{ kind: 'album', id }} title={album.title} sub={album.artist && <a href={`#/artist/${encodeURIComponent(album.artist)}`}>{album.artist}</a>} tracks={tracks}>
+        <button className="btn" onClick={add}>Нашиды</button>
+        <button className="btn" onClick={() => openDialog({ kind: 'album', id })}>Изменить</button>
+        <button className="btn" onClick={() => openDialog({ kind: 'confirm', title: `Удалить альбом «${album.title}»?`, text: 'Сами нашиды останутся в библиотеке.', ok: 'Удалить', run: () => { go('library', 'albums'); void lib.deleteAlbum(id); } })}>Удалить</button>
       </Hero>
       {tracks.length ? <Ordered numbered tracks={tracks} context={album.title} onMove={(ids) => void lib.patchMany(ids, (_, i) => ({ trackNo: i + 1 }))} />
         : <Empty icon="album" title="Добавьте первый нашид"><button className="btn primary" onClick={add}>Выбрать из библиотеки</button><button className="btn" onClick={() => openDialog({ kind: 'import', albumId: id })}>Загрузить файлы</button></Empty>}
@@ -60,10 +64,10 @@ export function PlaylistPage({ id }: { id: string }) {
   const add = () => openDialog({ kind: 'pick', title: 'Добавить в плейлист', skip: p.trackIds, run: (ids) => void lib.addToPlaylist(id, ids) });
   return (
     <>
-      <Hero art={<Mosaic coverId={p.coverId} tracks={tracks} seed={p.name} size="full" />} target={{ kind: 'playlist', id }} title={p.name} tracks={tracks}>
-        <button className="btn" onClick={add}><Icon name="plus" size={18} />Нашиды</button>
-        <button className="btn" onClick={() => openDialog({ kind: 'prompt', title: 'Переименовать плейлист', value: p.name, ok: 'Сохранить', run: (name) => void lib.updatePlaylist(id, { name }) })}><Icon name="edit" size={18} />Переименовать</button>
-        <button className="btn" onClick={() => openDialog({ kind: 'confirm', title: `Удалить плейлист «${p.name}»?`, text: 'Сами нашиды останутся в библиотеке.', ok: 'Удалить', run: () => { go('library', 'playlists'); void lib.deletePlaylist(id); } })}><Icon name="trash" size={18} />Удалить</button>
+      <Hero kind="list" art={<Strip coverId={p.coverId} tracks={tracks} seed={p.name} />} target={{ kind: 'playlist', id }} title={p.name} tracks={tracks}>
+        <button className="btn" onClick={add}>Нашиды</button>
+        <button className="btn" onClick={() => openDialog({ kind: 'prompt', title: 'Переименовать плейлист', value: p.name, ok: 'Сохранить', run: (name) => void lib.updatePlaylist(id, { name }) })}>Переименовать</button>
+        <button className="btn" onClick={() => openDialog({ kind: 'confirm', title: `Удалить плейлист «${p.name}»?`, text: 'Сами нашиды останутся в библиотеке.', ok: 'Удалить', run: () => { go('library', 'playlists'); void lib.deletePlaylist(id); } })}>Удалить</button>
       </Hero>
       {tracks.length ? <Ordered tracks={tracks} context={p.name} playlistId={id} onMove={(trackIds) => void lib.updatePlaylist(id, { trackIds })} />
         : <Empty icon="playlist" title="Добавьте первый нашид"><button className="btn primary" onClick={add}>Выбрать из библиотеки</button><button className="btn" onClick={() => openDialog({ kind: 'import', playlistId: id })}>Загрузить файлы</button></Empty>}
@@ -84,11 +88,11 @@ export function ArtistPage({ name }: { name: string }) {
   } });
   return (
     <>
-      <Hero art={<Cover coverId={face?.coverId} seed={name} size="full" round />} title={name} tracks={artist.tracks}>
-        <button className="btn" onClick={rename}><Icon name="edit" size={18} />Переименовать</button>
-        <button className="btn" onClick={() => askRemove(artist.tracks, () => go('library', 'artists'))}><Icon name="trash" size={18} />Удалить всё</button>
+      <Hero kind="voice" art={<Cover coverId={face?.coverId} seed={name} size="full" />} title={name} tracks={artist.tracks}>
+        <button className="btn" onClick={rename}>Переименовать</button>
+        <button className="btn" onClick={() => askRemove(artist.tracks, () => go('library', 'artists'))}>Удалить всё</button>
       </Hero>
-      {albums.length > 0 && <section><h2>Альбомы</h2><div className="grid">{albums.map((a) => <AlbumCard key={a.id} album={a} />)}</div></section>}
+      {albums.length > 0 && <section><h2>Альбомы</h2><div className="grid sleeves">{albums.map((a) => <AlbumCard key={a.id} album={a} />)}</div></section>}
       <TrackList tracks={artist.tracks} context={name} />
     </>
   );

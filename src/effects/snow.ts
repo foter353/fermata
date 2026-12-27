@@ -179,8 +179,10 @@ export class Snow {
     g.clearRect(0, 0, w, h);
     for (const f of this.flakes) {
       const near = 0.28 + f.z * 1.05;
-      f.y += pace * f.fall * near * dt;
-      f.x += this.wind * near * dt;
+      // Невидимые вихри: в разных местах экрана снег летит чуть по-разному, а не строем.
+      const swirl = Math.sin(f.y * 0.011 + this.clock * 0.35) * Math.cos(f.x * 0.008 - this.clock * 0.21);
+      f.y += pace * f.fall * near * (1 + swirl * 0.28) * dt;
+      f.x += (this.wind + swirl * 15) * near * dt;
       f.turn += f.spin * dt;
       if (f.y > h + 24) { f.y = -24; f.x = Math.random() * (w + 80) - 40; }
       if (f.x > w + 44) f.x = -44;
