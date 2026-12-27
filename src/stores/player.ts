@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { db, kvGet, kvSet } from '../db';
+import { db, kvGet } from '../db';
 import { coverUrl } from '../lib/covers';
 import { ornamentUrl } from '../lib/ornament';
 import type { Track } from '../types';
@@ -98,6 +98,19 @@ const shuffled = <T,>(list: T[]) => {
   return a;
 };
 const trackOf = (id?: string): Track | undefined => (id ? useLibrary.getState().tracks[id] : undefined);
+
+interface Saved { ids?: string[]; index: number; repeat: Repeat; context: string; position: number }
+const QUEUE = 'fermata.queue';
+/** До загрузки очереди писать нечего: пустая затёрла бы сохранённую. */
+let booted = false;
+const lastQueue = (): Saved | null => {
+  try {
+    const s = JSON.parse(localStorage.getItem(QUEUE) ?? 'null') as Saved | null;
+    return Array.isArray(s?.ids) ? s : null;
+  } catch {
+    return null;
+  }
+};
 
 export const usePlayer = create<Player>((set, get) => {
   const settle = (index: number) => {
@@ -223,7 +236,9 @@ export const usePlayer = create<Player>((set, get) => {
     queue: [], index: -1, original: null, repeat: 'off', playing: false, context: '', sleepAt: null,
 
     async boot() {
-      const saved = await kvGet<{ ids?: string[]; index: number; repeat: Repeat; context: string; position: number } | null>('player', null);
+      const known = localStorage.getItem(QUEUE) !== null;
+      const saved = known ? lastQueue() : await kvGet<Saved | null>('player', null); // в базе очередь хранили прежние версии
+      booted = true;
       const current = saved?.ids?.[saved.index];
       if (!saved?.ids || !trackOf(current) || get().queue.length) return;
       const ids = saved.ids.filter((id) => trackOf(id));
@@ -355,12 +370,19 @@ addEventListener('audio-replaced', (e) => {
 });
 
 // — Сохранение очереди и позиции —
+const save = (data: Saved | null) => {
+  try {
+    localStorage.setItem(QUEUE, JSON.stringify(data));
+  } catch { /* хранилище недоступно: очередь живёт до закрытия */ }
+};
+// Пишем в localStorage: запись мгновенная. База данных асинхронна, и при закрытии приложения браузер не всегда успевал её закончить.
 const persist = () => {
+  if (!booted) return;
   const { queue, index, repeat, context } = usePlayer.getState();
-  if (index < 0) return void kvSet('player', null);
+  if (index < 0) return save(null);
   // Большую очередь пишем окном вокруг текущего.
   const from = Math.max(0, index - 50);
-  void kvSet('player', { ids: queue.slice(from, index + 400).map((q) => q.id), index: index - from, repeat, context, position: useProgress.getState().position });
+  save({ ids: queue.slice(from, index + 400).map((q) => q.id), index: index - from, repeat, context, position: useProgress.getState().position });
 };
 let timer = 0;
 usePlayer.subscribe((s, p) => {
