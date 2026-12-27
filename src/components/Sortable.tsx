@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Icon } from './Icon';
 
 interface Props<T> { items: T[]; keyOf: (t: T) => string | number; nameOf: (t: T) => string; onMove: (from: number, to: number) => void; render: (t: T, i: number, handle: ReactNode) => ReactNode }
@@ -8,7 +8,7 @@ export function Sortable<T>({ items, keyOf, nameOf, onMove, render }: Props<T>) 
   const root = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ from: number; to: number; dy: number; h: number } | null>(null);
   const live = useRef(drag);
-  live.current = drag;
+  useLayoutEffect(() => { live.current = drag; });
 
   const down = (e: PointerEvent<HTMLButtonElement>, from: number) => {
     if (e.button) return;

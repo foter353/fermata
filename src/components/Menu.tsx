@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { iconUrl } from '../lib/icons';
+import { useBack } from '../lib/useBack';
 import { go, href, useRoute } from '../router';
 import { useLibrary } from '../stores/library';
 import { useSettings } from '../stores/settings';
@@ -10,9 +11,9 @@ import { Icon, type IconName } from './Icon';
 type Item = [name: string, id: string, label: string, icon: IconName];
 const MENU: Item[] = [
   ['home', '', 'Главная', 'home'], ['search', '', 'Поиск', 'search'], ['library', '', 'Моя музыка', 'library'], ['library', 'albums', 'Альбомы', 'album'], ['library', 'playlists', 'Плейлисты', 'playlist'],
-  ['library', 'favorites', 'Любимое', 'heart'], ['design', '', 'Оформление', 'palette'], ['settings', '', 'Настройки', 'settings'],
+  ['library', 'favorites', 'Любимое', 'heart'], ['design', '', 'Оформление', 'palette'], ['effects', '', 'Эффекты', 'snow'], ['settings', '', 'Настройки', 'settings'],
 ];
-const TABS: Item[] = [MENU[0], ['library', '', 'Музыка', 'library'], ['library', 'playlists', 'Плейлисты', 'playlist'], MENU[7]];
+const TABS: Item[] = [MENU[0], ['library', '', 'Музыка', 'library'], ['library', 'playlists', 'Плейлисты', 'playlist'], MENU[8]];
 const PARENT: Record<string, [string, string]> = { album: ['library', 'albums'], artist: ['library', ''], playlist: ['library', 'playlists'], profile: ['settings', ''] };
 
 /** Индекс активного пункта: сначала точное совпадение раздела, затем раздел целиком. */
@@ -64,6 +65,7 @@ export function Drawer({ face }: { face: number }) {
   const open = useUi((s) => s.menuOpen);
   const ref = useRef<HTMLElement>(null);
   const close = () => useUi.getState().setMenu(false);
+  useBack(open, close);
   useEffect(() => {
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
@@ -77,7 +79,7 @@ export function Drawer({ face }: { face: number }) {
     el.addEventListener('pointerup', up);
   };
   return (
-    <div className={`drawer ${open ? 'open' : ''}`} inert={!open} onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === 'Escape' && close()}>
+    <div className={`drawer ${open ? 'open' : ''}`} inert={!open} onClick={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}>
       <aside ref={ref} tabIndex={-1} aria-label="Меню" onPointerDown={swipe}><Body face={face} /></aside>
     </div>
   );

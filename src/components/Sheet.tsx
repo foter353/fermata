@@ -1,10 +1,12 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useBack } from '../lib/useBack';
 
 interface Props { title: string; at?: { x: number; y: number }; tall?: boolean; children: ReactNode; onClose: () => void }
 
 /** Окно: на телефоне выезжает снизу, на большом экране появляется по центру или у места нажатия. */
 export function Sheet({ title, at, tall, children, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  useBack(true, onClose);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const el = ref.current!;
@@ -21,7 +23,7 @@ export function Sheet({ title, at, tall, children, onClose }: Props) {
     };
   }, []);
   const trap = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') { e.stopPropagation(); return onClose(); }
+    if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); return onClose(); }
     if (e.key !== 'Tab') return;
     const list = [...ref.current!.querySelectorAll<HTMLElement>('button:not(:disabled),input:not([hidden]),a[href],select')].filter((x) => x.offsetParent);
     const edge = e.shiftKey ? list[0] : list.at(-1);

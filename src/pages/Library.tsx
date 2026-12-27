@@ -8,6 +8,7 @@ import { bytes, songs } from '../lib/text';
 import { go, href } from '../router';
 import { useLibrary } from '../stores/library';
 import { openDialog } from '../stores/ui';
+import type { HistoryEntry } from '../types';
 
 const SECTIONS: [string, string, IconName][] = [
   ['songs', 'Все нашиды', 'music'], ['albums', 'Альбомы', 'album'], ['artists', 'Исполнители', 'profile'], ['playlists', 'Плейлисты', 'playlist'],
@@ -17,9 +18,13 @@ const addMusic = () => openDialog({ kind: 'import' });
 export const newPlaylist = () => openDialog({ kind: 'prompt', title: 'Новый плейлист', value: '', placeholder: 'Название', ok: 'Создать', run: (name) => void useLibrary.getState().createPlaylist(name).then((p) => go('playlist', p.id)) });
 const newAlbum = () => openDialog({ kind: 'album' });
 let lastSort: Sort = 'date';
+const NONE: HistoryEntry[] = [];
 
 export function Library({ section }: { section: string }) {
-  const { tracks, favorites, playlists, history } = useLibrary();
+  const tracks = useLibrary((s) => s.tracks);
+  const favorites = useLibrary((s) => s.favorites);
+  const playlists = useLibrary((s) => s.playlists);
+  const history = useLibrary((s) => (section === 'history' ? s.history : NONE));
   const catalog = useCatalog();
   const [sort, setSort] = useState<Sort>(lastSort);
   const [text, setText] = useState('');

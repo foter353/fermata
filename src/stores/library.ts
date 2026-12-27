@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { db, kvGet, kvSet } from '../db';
-import { dropCover } from '../lib/covers';
+import { dropCover, freshCovers } from '../lib/covers';
 import { newId } from '../lib/id';
 import type { Album, Credit, HistoryEntry, Playlist, Track } from '../types';
 
@@ -60,6 +60,7 @@ export const useLibrary = create<Library>((set, get) => ({
       tracks, albums: Object.fromEntries(albums.map((a) => [a.id, a])), playlists: playlists.map((p) => ({ ...p, trackIds: p.trackIds.filter(has) })).sort((a, b) => b.updatedAt - a.updatedAt),
       favorites: new Set(favorites.filter(has)), history: history.filter((h) => has(h.trackId)), plays, listened, credits, ready: true,
     });
+    setTimeout(() => void get().sweepCovers().catch(() => {}), 4000);
   },
 
   async addMany(list, albums = []) {
@@ -85,7 +86,9 @@ export const useLibrary = create<Library>((set, get) => ({
     const touched = s.playlists.filter((p) => p.trackIds.some((id) => gone.has(id))).map((p) => ({ ...p, trackIds: p.trackIds.filter((id) => !gone.has(id)) }));
     // Альбом, из которого удалили последний нашид, тоже больше не нужен.
     const left = new Set(Object.values(tracks).map((t) => t.albumId));
-    const empty = [...new Set(ids.map((id) => s.tracks[id]?.albumId))].filter((a): a is string => Boolean(a) && !left.has(a));
+    // Кроме альбома со своей обложкой: его собирали вручную, без спроса не удаляем.
+    const own = (id: string) => { const c = s.albums[id]?.coverId; return Boolean(c) && !ids.some((t) => s.tracks[t]?.ownCoverId === c); };
+    const empty = [...new Set(ids.map((id) => s.tracks[id]?.albumId))].filter((a): a is string => Boolean(a) && !left.has(a) && !own(a!));
     const albums = Object.fromEntries(Object.entries(s.albums).filter(([id]) => !empty.includes(id)));
     set({ tracks, favorites, history, albums, playlists: s.playlists.map((p) => touched.find((t) => t.id === p.id) ?? p) });
     dispatchEvent(new CustomEvent('tracks-removed', { detail: gone }));
@@ -191,7 +194,7 @@ export const useLibrary = create<Library>((set, get) => ({
   async sweepCovers() {
     const d = await db;
     const refs = get().coverRefs();
-    const extra = (await d.getAllKeys('covers')).filter((id) => /^c[0-9a-z]+$/.test(id) && !refs.has(id));
+    const extra = (await d.getAllKeys('covers')).filter((id) => /^c[0-9a-z]+$/.test(id) && !refs.has(id) && !freshCovers.has(id));
     await Promise.all(extra.map(dropCover));
   },
 

@@ -59,9 +59,10 @@ export function Design() {
           <Row title="Размер элементов"><Options label="Размер элементов" value={s.size} onChange={(size) => s.set({ size })} items={[['small', 'Компактный', 'q1'], ['normal', 'Обычный', 'q2'], ['large', 'Крупный', 'q3']]} /></Row>
         </section>
         <section><h2>Фон и эффекты</h2>
+          <Row title="Снег, туман и глубина" text="Каждый эффект включается и настраивается отдельно."><a className="btn" href="#/effects"><Icon name="snow" size={18} />Настроить</a></Row>
           <Row title="Фон" text="Поверх всегда ложится мягкий цвет текущей обложки."><Options label="Фон" value={s.background} onChange={(b) => (b === 'own' ? file.current?.click() : s.set({ background: b }))} items={[['style', 'По стилю', 'star'], ['cover', 'Обложка', 'album'], ['own', 'Своё фото', 'image']]} />
             <input id="backdrop" ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void backdrop(f); }} /></Row>
-          <Row title="Эффекты" text="«Лёгкие» отключают размытие и длинные анимации: так быстрее на слабых телефонах."><Options label="Эффекты" value={s.effects} onChange={(effects) => s.set({ effects })} items={[['auto', 'Сами', 'device'], ['full', 'Полные', 'star'], ['light', 'Лёгкие', 'bolt']]} /></Row>
+          <Row title="Нагрузка" text="«Лёгкая» отключает размытие и длинные анимации: так быстрее на слабых телефонах."><Options label="Нагрузка" value={s.effects} onChange={(effects) => s.set({ effects })} items={[['auto', 'Сама', 'device'], ['full', 'Полная', 'star'], ['light', 'Лёгкая', 'bolt']]} /></Row>
           <button className="link" onClick={() => { s.set(PLAIN); toast('Настройки стиля сброшены'); }}>Вернуть всё как задумано в стиле</button>
         </section>
         <section id="icons"><h2>Иконка приложения</h2>

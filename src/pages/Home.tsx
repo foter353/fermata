@@ -14,15 +14,18 @@ import type { Track } from '../types';
 
 const WAVE = 'Моя волна';
 
+/** Случайный порядок, в котором любимое и ещё не слышанное встречается раньше. */
+function mix(tracks: Track[]) {
+  const { favorites, plays } = useLibrary.getState();
+  const weight = (t: Track) => Math.random() * (favorites.has(t.id) ? 1.6 : 1) * (plays[t.id] ? 1 : 1.25);
+  return tracks.filter((t) => !t.unplayable).map((t) => ({ t, w: weight(t) })).sort((a, b) => b.w - a.w).map((x) => x.t);
+}
+
 /** «Моя волна»: вся библиотека вперемешку, любимое и редкое чаще. */
 function Wave({ tracks }: { tracks: Track[] }) {
   const on = usePlayer((s) => s.context === WAVE && s.index >= 0);
   const playing = usePlayer((s) => s.playing) && on;
-  const pool = useMemo(() => {
-    const { favorites, plays } = useLibrary.getState();
-    const weight = (t: Track) => Math.random() * (favorites.has(t.id) ? 1.6 : 1) * (plays[t.id] ? 1 : 1.25);
-    return tracks.filter((t) => !t.unplayable).map((t) => ({ t, w: weight(t) })).sort((a, b) => b.w - a.w).map((x) => x.t);
-  }, [tracks]);
+  const pool = useMemo(() => mix(tracks), [tracks]);
   const start = () => (on ? usePlayer.getState().toggle() : usePlayer.getState().play(pool.map((t) => t.id), 0, WAVE));
   return (
     <button className={`wave-row ${playing ? 'on' : ''}`} onClick={start} disabled={!pool.length} aria-label={playing ? 'Моя волна: пауза' : 'Включить мою волну'}>
@@ -35,7 +38,8 @@ function Wave({ tracks }: { tracks: Track[] }) {
 }
 
 function Stats() {
-  const { plays, listened } = useLibrary();
+  const plays = useLibrary((s) => s.plays);
+  const listened = useLibrary((s) => s.listened);
   const total = Object.values(plays).reduce((a, b) => a + b, 0);
   if (!total || listened < 60) return null;
   const h = Math.floor(listened / 3600);
@@ -44,7 +48,8 @@ function Stats() {
 }
 
 function Banners({ recent }: { recent: Track[] }) {
-  const { favorites, tracks } = useLibrary();
+  const favorites = useLibrary((s) => s.favorites);
+  const tracks = useLibrary((s) => s.tracks);
   const loved = [...favorites].reverse().flatMap((id) => tracks[id] ?? [])[0];
   const few = recent.slice(0, 4);
   return (

@@ -57,7 +57,10 @@ let token = 0;
 let loadedUid = 0;
 let failures = 0;
 let unlocked = false;
-let resumeAt = 0;
+/** С какого места продолжить ещё не загруженный нашид. Привязано к элементу очереди: другой нашид всегда начнётся с начала. */
+let resume: { uid: number; at: number } | null = null;
+/** Элемент очереди, который уже пробовали перечитать после сбоя. */
+let retried = 0;
 
 /**
  * Адреса файлов для текущего трека и соседей по очереди. Файл остаётся на диске, браузер читает его частями;
@@ -70,7 +73,7 @@ export function prepare(id: string): Promise<string> {
   if (hit) return Promise.resolve(hit);
   let job = preparing.get(id);
   if (!job) {
-    job = db.then((d) => d.get('files', id)).then((blob) => {
+    job = (async () => (await db).get('files', id))().then((blob) => {
       if (!blob?.size) throw new Error('файл не найден в хранилище. Замените аудиофайл через меню');
       const url = URL.createObjectURL(blob);
       ready.set(id, url);
@@ -109,8 +112,8 @@ export const usePlayer = create<Player>((set, get) => {
     const track = trackOf(item?.id);
     if (!item || !track) return;
     const mine = ++token;
-    const at = resumeAt;
-    resumeAt = 0;
+    const at = resume?.uid === item.uid ? resume.at : 0;
+    resume = null;
     audio.pause();
     useScrub.setState({ at: null });
     set({ index, playing: autoplay });
@@ -195,7 +198,20 @@ export const usePlayer = create<Player>((set, get) => {
     if (loadedUid && Number.isFinite(audio.duration)) useProgress.setState({ duration: audio.duration });
   });
   audio.addEventListener('ended', () => loadedUid && advance(true));
-  audio.addEventListener('error', () => { if (loadedUid && audio.error) fail('аудиофайл не читается', token); });
+  audio.addEventListener('error', () => {
+    if (!loadedUid || !audio.error) return;
+    const { queue, index, playing } = get();
+    const item = queue[index];
+    // iPhone иногда отзывает адрес файла, пока приложение было в фоне. Один раз берём файл заново и продолжаем с того же места.
+    if (item && item.uid === loadedUid && retried !== item.uid && audio.error.code !== MediaError.MEDIA_ERR_DECODE) {
+      retried = item.uid;
+      resume = { uid: item.uid, at: useProgress.getState().position };
+      const url = ready.get(item.id);
+      if (url) { URL.revokeObjectURL(url); ready.delete(item.id); }
+      return load(index, playing);
+    }
+    fail('аудиофайл не читается', token);
+  });
 
   const begin = (queue: QueueItem[], index: number, context: string, original: number[] | null) => {
     failures = 0;
@@ -212,9 +228,11 @@ export const usePlayer = create<Player>((set, get) => {
       if (!saved?.ids || !trackOf(current) || get().queue.length) return;
       const ids = saved.ids.filter((id) => trackOf(id));
       const index = ids.indexOf(current!);
-      resumeAt = saved.position;
-      set({ queue: items(ids), index, repeat: saved.repeat, context: saved.context });
-      useProgress.setState({ position: saved.position, duration: trackOf(current)!.duration });
+      const queue = items(ids);
+      const position = Number.isFinite(saved.position) ? saved.position : 0;
+      resume = { uid: queue[index].uid, at: position };
+      set({ queue, index, repeat: saved.repeat, context: saved.context });
+      useProgress.setState({ position, duration: trackOf(current)!.duration });
       settle(index); // файл готов заранее: первое нажатие Play сработает мгновенно
     },
 
@@ -242,13 +260,16 @@ export const usePlayer = create<Player>((set, get) => {
     },
     next: () => advance(false),
     prev() {
-      if (audio.currentTime > 3 || get().index <= 0) return get().seek(0);
+      if (useProgress.getState().position > 3 || get().index <= 0) return get().seek(0);
       load(get().index - 1);
     },
     jump: (i) => load(i),
     seek(sec) {
       if (loadedUid && loadedUid === get().queue[get().index]?.uid) audio.currentTime = sec;
-      else resumeAt = sec;
+      else {
+        const item = get().queue[get().index];
+        if (item) resume = { uid: item.uid, at: sec };
+      }
       useProgress.setState({ position: sec });
       setPosition();
     },
@@ -354,6 +375,7 @@ setInterval(() => {
   useLibrary.getState().addListened(5);
 }, 5000);
 addEventListener('pagehide', persist);
+document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); }); // на телефонах pagehide приходит не всегда
 
 setInterval(() => {
   const { sleepAt, playing, toggle, setSleep } = usePlayer.getState();

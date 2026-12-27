@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { songs } from '../lib/text';
 import { useCatalog, type Artist } from '../lib/catalog';
 import { href } from '../router';
@@ -13,12 +13,27 @@ const ids = (l: Track[]) => l.map((t) => t.id);
 
 export function Shelf({ title, note, more, children }: { title: string; note?: string; more?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Стрелки нужны, только когда есть что листать, и гаснут у края.
+  const [can, setCan] = useState({ back: false, next: false });
+  useEffect(() => {
+    const el = ref.current!;
+    const look = () => {
+      const back = el.scrollLeft > 4;
+      const next = el.scrollLeft < el.scrollWidth - el.clientWidth - 4;
+      setCan((c) => (c.back === back && c.next === next ? c : { back, next }));
+    };
+    look();
+    el.addEventListener('scroll', look, { passive: true });
+    const watch = new ResizeObserver(look);
+    watch.observe(el);
+    return () => { el.removeEventListener('scroll', look); watch.disconnect(); };
+  }, [children]);
   const move = (d: number) => ref.current?.scrollBy({ left: d * ref.current.clientWidth * 0.8, behavior: 'smooth' });
   return (
     <section className="shelf">
       <header>
         <div>{more ? <a href={more}><h2>{title}<Icon name="right" size={18} /></h2></a> : <h2>{title}</h2>}{note && <p>{note}</p>}</div>
-        <span className="arrows"><button className="icon-btn" aria-label={`${title}: назад`} onClick={() => move(-1)}><Icon name="back" size={20} /></button><button className="icon-btn" aria-label={`${title}: вперёд`} onClick={() => move(1)}><Icon name="right" size={20} /></button></span>
+        {(can.back || can.next) && <span className="arrows"><button className="icon-btn" disabled={!can.back} aria-label={`${title}: назад`} onClick={() => move(-1)}><Icon name="back" size={20} /></button><button className="icon-btn" disabled={!can.next} aria-label={`${title}: вперёд`} onClick={() => move(1)}><Icon name="right" size={20} /></button></span>}
       </header>
       <div className="scroller" ref={ref}>{children}</div>
     </section>

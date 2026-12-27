@@ -2,6 +2,9 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNod
 import { time } from '../lib/text';
 import { usePlayer, useProgress, useScrub } from '../stores/player';
 
+let held: HTMLElement | null = null;
+const release = () => { held = null; useScrub.setState({ at: null }); };
+
 /**
  * Перемотка пальцем или мышью. Палец захватывается (pointer capture), поэтому полоса следует за ним, даже если он ушёл выше или ниже;
  * страница при этом не прокручивается. Пока палец на полосе, музыка играет дальше, а время показывает место под пальцем.
@@ -20,7 +23,11 @@ export function Scrubber({ className = '', children }: { className?: string; chi
     const stop = (e: TouchEvent) => e.preventDefault();
     el.addEventListener('touchstart', stop, { passive: false });
     el.addEventListener('touchmove', stop, { passive: false });
-    return () => { el.removeEventListener('touchstart', stop); el.removeEventListener('touchmove', stop); };
+    return () => {
+      el.removeEventListener('touchstart', stop);
+      el.removeEventListener('touchmove', stop);
+      if (el === held) release(); // плеер закрыли с пальцем на полосе
+    };
   }, []);
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
@@ -29,11 +36,12 @@ export function Scrubber({ className = '', children }: { className?: string; chi
     e.preventDefault();
     const el = ref.current!;
     const line = el.querySelector('.scrub-line')!.getBoundingClientRect();
-    const place = (x: number) => Math.max(0, Math.min(1, (x - line.left) / line.width)) * duration;
+    const place = (x: number) => Math.max(0, Math.min(1, (x - line.left) / line.width)) * useProgress.getState().duration; // длина могла смениться вместе с нашидом
     let raf = 0;
     let x = e.clientX;
     const paint = () => { raf = 0; useScrub.setState({ at: place(x) }); };
     el.setPointerCapture(e.pointerId);
+    held = el;
     el.focus({ preventScroll: true });
     paint();
     const move = (ev: globalThis.PointerEvent) => {
@@ -47,9 +55,11 @@ export function Scrubber({ className = '', children }: { className?: string; chi
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', end);
       el.removeEventListener('pointercancel', end);
+      el.removeEventListener('lostpointercapture', end);
       if (ev.type === 'pointerup') usePlayer.getState().seek(place(ev.clientX));
-      useScrub.setState({ at: null });
+      release();
     };
+    el.addEventListener('lostpointercapture', end);
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);

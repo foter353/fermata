@@ -48,7 +48,7 @@ async function migrate(tx: IDBPTransaction<Schema, StoreNames<Schema>[], 'versio
   }
 }
 
-export const db: Promise<Db> = openDB<Schema>('fermata', 2, {
+const connect = (): Promise<Db> => openDB<Schema>('fermata', 2, {
   async upgrade(d, from, _to, tx) {
     if (from < 1) {
       for (const name of ['tracks', 'playlists'] as const) d.createObjectStore(name, { keyPath: 'id' });
@@ -68,7 +68,15 @@ export const db: Promise<Db> = openDB<Schema>('fermata', 2, {
     (e.target as IDBDatabase).close();
     location.reload();
   },
+  // iPhone может закрыть базу, пока приложение в фоне. Следующее обращение откроет её заново.
+  terminated: () => { current = undefined; },
 });
+
+let current: Promise<Db> | undefined;
+/** Соединение с базой: `await db`. Открывается при первом обращении и само восстанавливается после обрыва. */
+export const db: PromiseLike<Db> = {
+  then: (ok, no) => (current ??= connect().catch((e) => { current = undefined; throw e; })).then(ok, no),
+};
 
 export const kvGet = async <T>(key: string, fallback: T): Promise<T> => ((await (await db).get('kv', key)) as T | undefined) ?? fallback;
 export const kvSet = async (key: string, value: unknown) => {

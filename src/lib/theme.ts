@@ -56,6 +56,5 @@ export function applyTheme(s: Settings) {
   const own = s.accent && s.accent !== 'cover' ? s.accent : '';
   put('--accent', own);
   put('--on-accent', own ? (luminance(own) > 0.6 ? '#121214' : '#ffffff') : '');
-  const bg = getComputedStyle(root).getPropertyValue('--bar').trim() || style.bg;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', bg.startsWith('#') ? bg : style.bg);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', style.bg);
 }

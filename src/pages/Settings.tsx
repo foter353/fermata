@@ -64,6 +64,7 @@ export function Settings() {
           {hasAvatar && <button className="link" onClick={async () => { await dropCover(AVATAR); redraw(); }}>Убрать фото</button>}</div>
       </section>
       <a className="design-link" href={href('design')}><img src={iconUrl(s.icon)} alt="" /><span className="names"><b>Оформление</b><span>{styleOf(s.style).name}, цвета, формы, иконка</span></span><Icon name="right" size={20} /></a>
+      <a className="design-link fx" href={href('effects')}><span className="fx-badge"><Icon name="snow" size={26} /></span><span className="names"><b>Визуальные эффекты</b><span>{[s.snow && 'снег', s.fog && 'туман', s.depth && 'глубина'].filter(Boolean).join(', ') || 'всё выключено'}</span></span><Icon name="right" size={20} /></a>
       <div className="settings">
         <section><h2>Резервная копия</h2>
           <Row title="Сохранить библиотеку" text={last ? `Последняя копия: ${new Date(last).toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Музыка хранится только на этом устройстве. Копия спасёт её, если вы смените телефон или очистите браузер.'}><button className="btn" disabled={!all.length} onClick={() => openDialog({ kind: 'backup' })}><Icon name="archive" size={18} />Создать копию</button></Row>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { clamp, cssFilter, PLAIN, render, type Look } from '../lib/paint';
 import type { Credit } from '../types';
 import { Icon } from './Icon';
@@ -48,7 +48,15 @@ export function CoverEditor({ image, credit, onCancel, onSave }: { image: Blob; 
     fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
   };
   const up = (e: PointerEvent) => fingers.current.delete(e.pointerId);
-  const wheel = (e: WheelEvent) => change((l) => ({ zoom: l.zoom * Math.exp(-e.deltaY / 400) }));
+  const zoomBy = useRef((_: number) => {});
+  useEffect(() => { zoomBy.current = (d) => change((l) => ({ zoom: l.zoom * Math.exp(-d / 400) })); });
+  useEffect(() => {
+    // React вешает колесо как passive, и окно прокручивалось бы вместе с увеличением.
+    const el = box.current!;
+    const wheel = (e: globalThis.WheelEvent) => { e.preventDefault(); zoomBy.current(e.deltaY); };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
 
   const unit = 100 * look.zoom; // проценты кадра на короткую сторону
   const short = Math.min(w, h);
@@ -62,7 +70,7 @@ export function CoverEditor({ image, credit, onCancel, onSave }: { image: Blob; 
   return (
     <Sheet title="Настроить обложку" onClose={onCancel} tall>
       <div className="sheet-top"><h3>Настроить обложку</h3><button className="link" onClick={() => setLook(PLAIN)}>Сбросить</button></div>
-      <div className="crop" ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel} role="application" aria-label="Перемещайте картинку пальцем, двумя пальцами увеличивайте">
+      <div className="crop" ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} role="application" aria-label="Перемещайте картинку пальцем, двумя пальцами увеличивайте">
         <div className="crop-frame" style={{ width: `${(w / short) * unit}%`, height: `${(h / short) * unit}%`, left: `${50 - (look.x * w * unit) / short}%`, top: `${50 - (look.y * h * unit) / short}%` }}>
           <img src={url || undefined} alt="" draggable={false} onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])}
             style={{ width: look.turn % 2 ? `${(h / w) * 100}%` : '100%', height: look.turn % 2 ? `${(w / h) * 100}%` : '100%', transform: `translate(-50%, -50%) rotate(${look.turn * 90}deg) scaleX(${look.flip ? -1 : 1})`, filter: cssFilter(look), opacity: size ? 1 : 0 }} />

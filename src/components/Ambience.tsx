@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import alleyWide from '../assets/alley-wide.jpg';
 import alley from '../assets/alley.jpg';
+import { Weather } from '../effects/Effects';
 import { useCover } from '../lib/covers';
 import { ornamentUrl } from '../lib/ornament';
-import { patternOf } from '../lib/theme';
+import { useSoft } from '../lib/soft';
+import { patternOf, styleOf } from '../lib/theme';
 import { tintOf } from '../lib/tint';
 import { useLibrary } from '../stores/library';
 import { useCurrent } from '../stores/player';
@@ -11,24 +13,26 @@ import { useSettings } from '../stores/settings';
 
 export const BACKDROP = 'backdrop';
 
-/**
- * Размытая обложка во весь экран. Размываем картинку 120×120 и растягиваем её:
- * результат тот же, что у размытия на весь экран, а телефону почти ничего не стоит.
- */
+function Blur({ src }: { src: string }) {
+  const light = useSettings((s) => styleOf(s.style).tone === 'light');
+  const ref = useSoft(src, light ? { blur: 0.075, bright: 1.25, saturate: 0.8 } : { blur: 0.075, bright: 0.56, saturate: 1.05 });
+  return <div className="blur-cover"><canvas ref={ref} /></div>;
+}
+
+/** Размытая обложка во весь экран. При смене нашида новая проявляется поверх старой. */
 export function BlurCover({ src }: { src?: string }) {
   const [layers, set] = useState<string[]>([]);
-  const [size, setSize] = useState(() => Math.max(innerWidth, innerHeight));
   useEffect(() => {
     set((l) => (src ? [...l.filter((x) => x !== src), src].slice(-2) : []));
     const id = setTimeout(() => set((l) => l.slice(-1)), 1300); // старый слой нужен только на время перехода
     return () => clearTimeout(id);
   }, [src]);
-  useEffect(() => {
-    const f = () => setSize(Math.max(innerWidth, innerHeight));
-    addEventListener('resize', f);
-    return () => removeEventListener('resize', f);
-  }, []);
-  return <>{layers.map((s) => <div className="blur-cover" key={s}><img src={s} alt="" style={{ transform: `translate(-50%, -50%) scale(${size / 84})` }} /></div>)}</>;
+  return <>{layers.map((s) => <Blur key={s} src={s} />)}</>;
+}
+
+/** Свечение за обложкой в плеере: мягкие края растворяются в фоне. */
+export function Halo({ src }: { src: string }) {
+  return <canvas ref={useSoft(src, { blur: 0.085, pad: 0.2, saturate: 1.1 })} />;
 }
 
 /** Картинка текущего нашида: для размытого фона хватает миниатюры. */
@@ -64,6 +68,8 @@ export function Ambience() {
       <BlurCover src={art} />
       {pattern && <div className="amb-pattern" style={{ backgroundImage: pattern }} />}
       <div className="amb-veil" />
+      <div className="amb-light" />
+      <Weather place="page" />
       <div className="noise" />
     </div>
   );

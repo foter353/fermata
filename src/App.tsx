@@ -5,9 +5,11 @@ import { Icon } from './components/Icon';
 import { Drawer, Sidebar, Tabs } from './components/Menu';
 import { FullPlayer, MiniPlayer } from './components/Player';
 import { Empty } from './components/bits';
+import { useDepth } from './effects/Effects';
 import { filesFromDrop, importFiles, takeShared, useImport } from './lib/import';
 import { AlbumPage, ArtistPage, PlaylistPage } from './pages/Collections';
 import { Design } from './pages/Design';
+import { Effects } from './pages/Effects';
 import { Home } from './pages/Home';
 import { Library } from './pages/Library';
 import { Search } from './pages/Search';
@@ -25,6 +27,7 @@ function Page({ route, query }: { route: Route; query: string }) {
     case 'artist': return <ArtistPage name={route.id} />;
     case 'playlist': return <PlaylistPage id={route.id} />;
     case 'design': return <Design />;
+    case 'effects': return <Effects />;
     case 'settings': case 'profile': return <Settings />;
     default: return <Empty icon="search" title="Страница не найдена"><button className="btn" onClick={() => go('home')}>На главную</button></Empty>;
   }
@@ -61,10 +64,11 @@ export function App() {
   const [query, setQuery] = useState('');
   const [drop, setDrop] = useState(false);
   const [face, setFace] = useState(0);
+  useDepth();
 
   useLayoutEffect(() => {
-    scrollTo(0, savedScroll(route.key));
-  }, [route.key]);
+    scrollTo(0, savedScroll());
+  }, [route]);
 
   useEffect(() => {
     const take = (files: File[]) => { if (files.length) { openDialog({ kind: 'import' }); void importFiles(files); } };
@@ -78,7 +82,7 @@ export function App() {
       if (el.closest('input,textarea,select,.sheet') || e.metaKey || e.ctrlKey || e.altKey) return;
       const p = usePlayer.getState();
       if (e.code === 'Space' && !el.closest('button,a,summary')) { e.preventDefault(); p.toggle(); }
-      else if (e.key === '/') { e.preventDefault(); useUi.getState().setPlayer(false); document.getElementById('search')?.focus(); }
+      else if (e.key === '/') { e.preventDefault(); useUi.getState().setPlayer(false); requestAnimationFrame(() => document.getElementById('search')?.focus()); }
       else if (e.shiftKey && e.key === 'ArrowRight') p.next();
       else if (e.shiftKey && e.key === 'ArrowLeft') p.prev();
     };

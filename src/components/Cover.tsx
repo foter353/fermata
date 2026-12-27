@@ -8,12 +8,13 @@ interface Props { coverId?: string; /** Название: по нему рису
 
 export function Cover({ coverId, seed, size = 'thumb', round, className = '', style }: Props) {
   const own = useCover(coverId, size);
-  const url = coverId && own !== null ? own : ornamentUrl(seed);
+  const [broken, setBroken] = useState('');
+  const url = coverId && own !== null && own !== broken ? own : ornamentUrl(seed);
   // Помним адрес, а не просто «загружено»: картинка из кэша успевает загрузиться раньше любых эффектов.
   const [loaded, setLoaded] = useState('');
   return (
     <span className={`cover ${round ? 'round' : ''} ${className}`} style={style}>
-      {url && <img key={url} src={url} alt="" decoding="async" draggable={false} data-on={loaded === url} ref={(el) => { if (el?.complete && el.naturalWidth && loaded !== url) setLoaded(url); }} onLoad={() => setLoaded(url)} />}
+      {url && <img key={url} src={url} alt="" decoding="async" draggable={false} data-on={loaded === url} ref={(el) => { if (el?.complete && el.naturalWidth && loaded !== url) setLoaded(url); }} onLoad={() => setLoaded(url)} onError={() => setBroken(url)} />}
     </span>
   );
 }

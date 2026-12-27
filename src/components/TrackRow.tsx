@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, type MouseEvent, type ReactNode } from 'react';
+import { memo, useCallback, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { time } from '../lib/text';
 import { useLibrary } from '../stores/library';
 import { prepare, usePlayer } from '../stores/player';
@@ -64,7 +64,7 @@ export const TrackRow = memo(function TrackRow({ track, onPlay, number, playlist
 /** Запуск с места по id: сам список берётся в момент нажатия, поэтому строки не перерисовываются зря. */
 export function usePlayFrom(tracks: Track[], context: string) {
   const live = useRef({ tracks, context });
-  live.current = { tracks, context };
+  useLayoutEffect(() => { live.current = { tracks, context }; });
   return useCallback((id: string) => {
     const ids = live.current.tracks.map((t) => t.id);
     usePlayer.getState().play(ids, ids.indexOf(id), live.current.context);

@@ -1,6 +1,6 @@
 import { db, keepStorage } from '../db';
 import { useLibrary } from '../stores/library';
-import { useSettings, type Settings } from '../stores/settings';
+import { sane, useSettings, type Settings } from '../stores/settings';
 import type { Album, Credit, HistoryEntry, Playlist, Track } from '../types';
 import { putCover } from './covers';
 import { makeCover } from './image';
@@ -122,6 +122,7 @@ export async function restoreBackup({ manifest: m, files }: Opened, replace: boo
       const raw = await open();
       const blob = new Blob([raw], { type: t.file.mime });
       await d.put('files', blob, t.id);
+      await d.delete('waves', t.id); // рисунок звука мог остаться от другого файла
       const saved = await d.get('files', t.id);
       if (saved?.size !== t.file.size) throw new Error('файл неполный');
       map.set(t.id, t.id);
@@ -138,7 +139,8 @@ export async function restoreBackup({ manifest: m, files }: Opened, replace: boo
     history: m.history.filter((h) => map.has(h.trackId)).map((h) => ({ ...h, trackId: map.get(h.trackId)! })),
     plays: Object.fromEntries(Object.entries(m.plays).filter(([id]) => map.has(id)).map(([id, n]) => [map.get(id)!, n])), listened: m.listened ?? 0, credits: m.credits ?? {},
   }, replace && !failed.length);
-  if (replace) useSettings.getState().set(m.settings);
+  for (const t of tracks) if (before.tracks[t.id]) dispatchEvent(new CustomEvent('audio-replaced', { detail: t.id }));
+  if (replace) useSettings.getState().set(sane({ ...useSettings.getState(), ...m.settings }));
   return { added: tracks.length, failed };
 }
 

@@ -102,11 +102,31 @@ const reasonOf = (e: unknown) => (isQuotaError(e) ? 'Не хватает мес�
 const folderOf = (f: File) => ((f as File & { path?: string }).path ?? f.webkitRelativePath ?? '').split('/').slice(0, -1).join('/');
 export const UNKNOWN = 'Неизвестный исполнитель';
 
-export async function importFiles(input: File[], target?: { albumId?: string; playlistId?: string }) {
-  if (useImport.getState().report?.running) return;
+type Target = { albumId?: string; playlistId?: string };
+const line: [File[], Target | undefined][] = [];
+let busy = false;
+
+/** Файлы, добавленные во время импорта, ждут своей очереди, а итоги складываются в один отчёт. */
+export async function importFiles(input: File[], target?: Target) {
+  line.push([input, target]);
+  if (busy) return;
+  busy = true;
+  let sum: ImportReport | null = null;
+  try {
+    for (let job = line.shift(); job; job = line.shift()) {
+      await importBatch(...job, sum);
+      sum = useImport.getState().report;
+    }
+  } finally {
+    busy = false;
+  }
+}
+
+async function importBatch(input: File[], target: Target | undefined, before: ImportReport | null) {
   const files = input.filter(isAudio);
   const images = input.filter((f) => /^(cover|folder|front|album.*|обложка)\.(jpe?g|png|webp)$/i.test(f.name));
-  const report: ImportReport = { total: files.length, done: 0, added: [], duplicates: 0, failed: [], running: files.length > 0 };
+  const report: ImportReport = { total: (before?.total ?? 0) + files.length, done: before?.done ?? 0, added: [...(before?.added ?? [])], duplicates: before?.duplicates ?? 0, failed: [...(before?.failed ?? [])], running: files.length > 0 };
+  const mine: string[] = [];
   let shown = 0;
   const emit = (force = false) => {
     if (!force && performance.now() - shown < 120) return;
@@ -114,7 +134,7 @@ export async function importFiles(input: File[], target?: { albumId?: string; pl
     useImport.setState({ report: { ...report } });
   };
   if (!files.length) {
-    if (input.length) report.failed = [{ name: input.length === 1 ? input[0].name : 'Выбранные файлы', reason: 'Это не аудио' }];
+    if (input.length) report.failed.push({ name: input.length === 1 ? input[0].name : 'Выбранные файлы', reason: 'Это не аудио' });
     return emit(true);
   }
   emit(true);
@@ -168,6 +188,7 @@ export async function importFiles(input: File[], target?: { albumId?: string; pl
           duration: r.duration, addedAt: start + i, file: r.file, print, unplayable: r.unplayable || undefined,
         });
         report.added.push(id);
+        mine.push(id);
         if (performance.now() - flushed > 500) await flush();
       } catch (e) {
         prints.delete(printOf(file));
@@ -181,8 +202,8 @@ export async function importFiles(input: File[], target?: { albumId?: string; pl
   };
   await Promise.all([lane(), lane(), lane()]);
   await flush();
-  if (target?.playlistId) await useLibrary.getState().addToPlaylist(target.playlistId, report.added);
-  report.running = false;
+  if (target?.playlistId) await useLibrary.getState().addToPlaylist(target.playlistId, mine);
+  report.running = line.length > 0;
   report.current = undefined;
   emit(true);
 }

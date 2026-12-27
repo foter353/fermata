@@ -49,7 +49,11 @@ export function useCover(id: string | undefined, size: CoverSize = 'full'): stri
   return ready ?? (id && state.id === id ? state.url : undefined);
 }
 
+/** Обложки, записанные в этом сеансе: нашид, для которого они нужны, может ещё добавляться. Неиспользованные уберёт следующий запуск. */
+export const freshCovers = new Set<string>();
+
 export async function putCover(id: string, c: CoverBlobs) {
+  freshCovers.add(id);
   const d = await db;
   await Promise.all([d.put('covers', c.full, id), d.put('thumbs', c.thumb, id)]);
 }

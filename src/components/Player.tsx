@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { Weather } from '../effects/Effects';
 import { time } from '../lib/text';
+import { useBack } from '../lib/useBack';
 import { useWave } from '../lib/wave';
 import { go } from '../router';
 import { useLibrary } from '../stores/library';
@@ -7,7 +9,7 @@ import { canSetVolume, useCurrent, usePlayer, useProgress, useScrub } from '../s
 import { useSettings } from '../stores/settings';
 import { openDialog, useUi } from '../stores/ui';
 import type { Track } from '../types';
-import { BlurCover, useArt } from './Ambience';
+import { BlurCover, Halo, useArt } from './Ambience';
 import { TrackCover } from './Cover';
 import { Icon } from './Icon';
 import { Scrubber, Slider } from './Scrubber';
@@ -29,7 +31,7 @@ function Seek({ track, open, onBeat }: { track: Track; open: boolean; onBeat: (v
   return (
     <div className="seek">
       <span>{time(now)}</span>
-      <Scrubber className="big"><Waveform wave={wave} position={now} duration={duration} playing={open && playing} onBeat={onBeat} /></Scrubber>
+      <Scrubber className="big"><Waveform open={open} wave={wave} position={now} duration={duration} playing={open && playing} onBeat={onBeat} /></Scrubber>
       <span>{time(duration)}</span>
     </div>
   );
@@ -131,6 +133,7 @@ export function FullPlayer() {
   const halo = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const close = () => useUi.getState().setPlayer(false);
+  useBack(open, close);
 
   useEffect(() => {
     if (!open) return;
@@ -138,7 +141,10 @@ export function FullPlayer() {
     const before = document.activeElement as HTMLElement | null;
     requestAnimationFrame(() => root.current?.focus({ preventScroll: true }));
     document.documentElement.classList.add('locked');
-    return () => { document.documentElement.classList.remove('locked'); before?.focus?.({ preventScroll: true }); };
+    // Пока плеер открыт, клавиатура и экранный диктор не должны уходить на страницу под ним.
+    const under = document.querySelectorAll('main, .sidebar, .dock');
+    under.forEach((x) => x.toggleAttribute('inert', true));
+    return () => { under.forEach((x) => x.removeAttribute('inert')); document.documentElement.classList.remove('locked'); before?.focus?.({ preventScroll: true }); };
   }, [open]);
   useEffect(() => { if (open && !track) close(); }, [open, track]);
 
@@ -169,8 +175,8 @@ export function FullPlayer() {
 
   return (
     <div className={`full ${open ? 'open' : ''} ${queueOpen ? 'with-queue' : ''}`} ref={root} role="dialog" aria-modal="true" aria-label="Плеер" tabIndex={-1} inert={!open}
-      style={dy ? { transform: `translateY(${dy}px)`, transition: 'none' } : undefined} onPointerDown={swipe} onKeyDown={(e) => e.key === 'Escape' && !useUi.getState().dialog && close()}>
-      <div className="full-bg" aria-hidden="true"><BlurCover src={art} /><div className="noise" /></div>
+      style={dy ? { transform: `translateY(${dy}px)`, transition: 'none' } : undefined} onPointerDown={swipe} onKeyDown={(e) => { if (e.key === 'Escape' && !useUi.getState().dialog) { e.preventDefault(); close(); } }}>
+      <div className="full-bg" aria-hidden="true"><BlurCover src={art} /><div className="noise" /><Weather place="player" /></div>
       <header>
         <button className="icon-btn" aria-label="Свернуть плеер" onClick={close}><Icon name="down" /></button>
         <span>{context}</span>
@@ -180,8 +186,8 @@ export function FullPlayer() {
         <div className="deck">
           <div className={`big-art ${playing ? 'playing' : ''}`}>
             <div className="art-box">
-              <div className="halo" ref={halo}>{art && <img key={art} src={art} alt="" />}</div>
-              <TrackCover key={track.id} track={track} size="full" />
+              <div className="halo" ref={halo}>{art && <Halo key={art} src={art} />}</div>
+              <div className="art-tilt"><TrackCover key={track.id} track={track} size="full" /></div>
               <span className="corner left"><FavButton id={track.id} size={22} /></span>
               <span className="corner right"><button className="icon-btn" aria-label="Сменить обложку" title="Сменить обложку" onClick={() => openDialog({ kind: 'cover', target: { kind: 'tracks', ids: [track.id] } })}><Icon name="image" size={21} /></button></span>
             </div>

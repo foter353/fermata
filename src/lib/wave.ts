@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { db } from '../db';
+import { useLibrary } from '../stores/library';
 import type { Track, Wave } from '../types';
 
 const RATE = 8000;
@@ -51,7 +52,8 @@ export function useWave(track: Track | undefined, enabled: boolean): Wave | null
         const file = live ? await d.get('files', track.id) : undefined;
         if (!file || !live) return;
         wave = await analyse(file).catch(() => null);
-        if (wave) await d.put('waves', wave, track.id).catch(() => {});
+        const same = useLibrary.getState().tracks[track.id]?.file.savedAt === track.file.savedAt; // файл могли заменить, пока мы считали
+        if (wave && same) await d.put('waves', wave, track.id).catch(() => {});
       }
       if (live) set({ key, wave });
     })();
